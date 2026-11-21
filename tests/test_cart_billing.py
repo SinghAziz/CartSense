@@ -109,3 +109,20 @@ def test_10_reset_clears_active_keeps_history(sess):
     assert sess.history[0]["session_id"] == old and sess.history[0]["items"] == {
         "SKU-1001": 1
     }
+
+
+@pytest.mark.parametrize(
+    ("label", "expected_sku"),
+    [
+        ("cell phone", "SKU-PHONE"),
+        ("mouse", "SKU-MOUSE"),
+        ("cup", "SKU-CUP"),
+        ("pen", "SKU-PEN"),
+    ],
+)
+def test_requested_live_objects_auto_resolve(cat, label, expected_sku):
+    identifier = Identifier(cat, allow_class_only_sku=True)
+    result = identifier.identify(label, 0.9, [])
+    assert result.status == "RESOLVED"
+    assert result.sku_id == expected_sku
+    assert cat.get(expected_sku).price_cents == 1000

@@ -19,17 +19,23 @@ def get_pipeline():
 pipeline, catalog, cart_session = get_pipeline()
 if "last" not in st.session_state:
     st.session_state.last = None
+if "camera_reset_key" not in st.session_state:
+    st.session_state.camera_reset_key = 0
 
 with st.sidebar:
     st.header("Input")
     uploaded_file = st.file_uploader(
         "Image or video", type=["jpg", "jpeg", "png", "mp4", "mov", "avi", "mkv"]
     )
-    camera_snapshot = st.camera_input("...or webcam snapshot (single image)")
+    camera_snapshot = st.camera_input(
+        "...or webcam snapshot (single image)",
+        key=f"camera_snapshot_{st.session_state.camera_reset_key}",
+    )
     run_inference = st.button("Run inference", type="primary")
     if st.button("Reset demo session"):
         cart_session.reset()
         st.session_state.last = None
+        st.session_state.camera_reset_key += 1
         st.rerun()
     st.caption(
         f"Session {cart_session.session_id} | providers {pipeline.detector.providers} | previous sessions: {len(cart_session.history)}"

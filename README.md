@@ -59,6 +59,31 @@ On Windows, use `py` instead of `python` if that is the command registered by yo
 
 For Streamlit, open the local URL printed in the terminal (usually `http://localhost:8501`). Stop a running command with `Ctrl+C`.
 
+## Live cart behaviour
+
+Run `python cli.py live 0` to open the live inspection window. The window displays:
+
+- Live annotated detections and ByteTrack track IDs
+- Per-object detector scores and lifecycle state
+- Barcode identity evidence and latency/diagnostics
+- The current cart items and running total
+- Final cart and event summary when the camera is stopped
+
+When a tracked object moves into the configured cart zone and is identified, it is added automatically. When the same object leaves the zone, it is removed and the subtotal is recalculated.
+
+The demo catalogue currently maps these detected COCO classes to sample SKUs priced at **$10.00 USD each**:
+
+| Detected class | SKU |
+| --- | --- |
+| `cell phone` | `SKU-PHONE` |
+| `mouse` | `SKU-MOUSE` |
+| `cup` | `SKU-CUP` |
+| `pen` | `SKU-PEN` |
+
+The included YOLOX Tiny model supports `cell phone`, `mouse`, and `cup`. It does not include a COCO `pen` class, so `pen` requires a compatible detector model or OCR/class adapter before it can be detected. The live class mappings are automatic because a class has exactly one catalogue SKU; barcodes remain a separate verification source.
+
+Use **Reset camera, tracker, and cart** in the live window if tracking or cart state becomes stuck. It clears the active session, tracking IDs, inventory lifecycle, event engine, and selected UI state. The Streamlit dashboard has a matching **Reset demo session** action for its session and camera snapshot.
+
 ## Project map
 
 - `app.py`: Streamlit dashboard for uploaded images/videos, cart review, and manual events.

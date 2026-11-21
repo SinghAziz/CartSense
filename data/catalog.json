@@ -6,6 +6,38 @@
   },
   "products": [
     {
+      "sku_id": "SKU-PHONE",
+      "name": "Phone",
+      "price_cents": 1000,
+      "category": "electronics",
+      "barcodes": [],
+      "detector_classes": ["cell phone"]
+    },
+    {
+      "sku_id": "SKU-MOUSE",
+      "name": "Mouse",
+      "price_cents": 1000,
+      "category": "electronics",
+      "barcodes": [],
+      "detector_classes": ["mouse"]
+    },
+    {
+      "sku_id": "SKU-CUP",
+      "name": "Cup",
+      "price_cents": 1000,
+      "category": "household",
+      "barcodes": [],
+      "detector_classes": ["cup"]
+    },
+    {
+      "sku_id": "SKU-PEN",
+      "name": "Pen",
+      "price_cents": 1000,
+      "category": "stationery",
+      "barcodes": [],
+      "detector_classes": ["pen"]
+    },
+    {
       "sku_id": "SKU-1001",
       "name": "Mock Mineral Water 500ml",
       "price_cents": 120,
@@ -68,14 +100,12 @@
     {
       "sku_id": "SKU-3001",
       "name": "Mock Ceramic Mug",
-      "price_cents": 450,
+      "price_cents": 1000,
       "category": "household",
       "barcodes": [
         "5900000000060"
       ],
-      "detector_classes": [
-        "cup"
-      ]
+      "detector_classes": []
     }
   ]
 }

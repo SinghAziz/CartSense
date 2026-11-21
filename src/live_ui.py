@@ -12,6 +12,16 @@ class LiveConsole:
         self.root = tk.Tk()
         self.root.title("CartSense | Live inspection")
         self.root.geometry("1920x1080")
+        try:
+            self.root.attributes("-topmost", True)
+            self.root.after(
+                1500,
+                lambda: self.root.attributes("-topmost", False),
+            )
+        except tk.TclError:
+            pass
+        self.root.lift()
+        self.root.focus_force()
         self.root.protocol("WM_DELETE_WINDOW", lambda: self.on_action("quit", {}))
         self.root.bind("<KeyPress-q>", lambda _e: self.on_action("quit", {}))
         self.root.bind("<Escape>", lambda _e: self.on_action("quit", {}))
@@ -54,6 +64,11 @@ class LiveConsole:
             font=("Arial", 11, "bold"),
             wraplength=900,
         ).pack(anchor="w")
+        ttk.Button(
+            cart_box,
+            text="Reset camera, tracker, and cart",
+            command=lambda: self._run("reset"),
+        ).pack(anchor="w", pady=(5, 0))
         quick = ttk.LabelFrame(right, text="ADD FROM THE IMAGE / REVIEW", padding=6)
         quick.pack(fill=tk.X, pady=(0, 5))
         ttk.Label(

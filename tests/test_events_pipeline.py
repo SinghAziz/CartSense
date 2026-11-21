@@ -7,6 +7,7 @@ from src.input.synthetic import ean13_image, make_transfer_video, StubDetector
 from src.barcode.decoder import ZXingBarcodeDecoder, OpenCVBarcodeDecoder
 from src.setup import build, load_config
 from src.evaluation.metrics import event_metrics, cart_accuracy
+from src.pricing.billing import compute_bill
 
 CFG = dict(
     zone=[0.5, 0, 1, 1],
@@ -55,6 +56,23 @@ def test_no_event_for_item_already_inside(cat):
 def test_remove_after_inside(cat):
     evs, _ = run(cat, [700] * 5 + [400] * 6, cat.get("SKU-1001").barcodes[0])
     assert [e.event_type for e in evs] == ["REMOVE"]
+
+
+def test_enter_add_exit_remove_updates_cart_and_total(cat, sess):
+    evs, _ = run(
+        cat,
+        [100] * 5 + [700] * 5 + [100] * 5,
+        cat.get("SKU-1001").barcodes[0],
+    )
+    assert [e.event_type for e in evs] == ["ADD", "REMOVE"]
+
+    assert sess.submit(evs[0])
+    assert sess.items == {"SKU-1001": 1}
+    assert compute_bill(sess, cat)["subtotal_cents"] == 120
+
+    assert sess.submit(evs[1])
+    assert sess.items == {}
+    assert compute_bill(sess, cat)["subtotal_cents"] == 0
 
 
 def test_no_barcode_needs_review_not_accepted(cat):

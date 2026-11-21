@@ -295,10 +295,25 @@ class Pipeline:
         current_rows = []
 
         def do_live_action(action, args):
-            nonlocal stop
+            nonlocal stop, tracker, inventory, engine
             if action == "quit":
                 stop = True
                 return "Stopping live view…"
+            if action == "reset":
+                self.session.reset()
+                tracker = ByteTrackTracker(source_fps / frame_stride)
+                inventory = CartInventory(
+                    tracker_config.get("confirm_hits", 3),
+                    tracker_config.get("removal_misses", 15),
+                )
+                engine = EventEngine(self.identifier, self.session.session_id, event_config)
+                live_ui.rows = []
+                live_ui.table.delete(*live_ui.table.get_children())
+                live_ui.selected_track = None
+                live_ui.selected_index = None
+                live_ui.barcode.set("")
+                live_ui.sku.set("")
+                return "Reset complete. Camera feed, tracking IDs, inventory, and cart session have been cleared."
             row = args.get("row") or next(
                 (r for r in current_rows if r.get("track_id") == args.get("track_id")),
                 None,
@@ -680,12 +695,22 @@ class Pipeline:
                 bill = compute_bill(self.session, self.catalog, unit_price_cents)
                 cart_lines = (
                     ", ".join(
-                        f"{line['name']} ×{line['qty']}" for line in bill["lines"]
+                        (
+                            f"{line['sku_id']} {line['name']} ×{line['qty']} "
+                            f"= "
+                            + (
+                                f"{line['line_cents'] / 100:.2f} {bill['currency']}"
+                                if line["line_cents"] is not None
+                                else "unpriced"
+                            )
+                        )
+                        for line in bill["lines"]
                     )
                     or "empty"
                 )
                 cart_summary = (
-                    f"{cart_lines}   |   TOTAL {bill['subtotal_cents'] / 100:.2f} {bill['currency']} ({bill['status']})\n"
+                    f"CART ITEMS: {cart_lines}\n"
+                    f"TOTAL: {bill['subtotal_cents'] / 100:.2f} {bill['currency']} ({bill['status']})\n"
                     f"Session {self.session.session_id} | pending reviews {len(self.session.pending())} | accepted items {sum(self.session.items.values())}"
                 )
                 live_ui.update(rendered, current_rows, metrics_text, cart_summary)

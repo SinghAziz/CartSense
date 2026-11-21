@@ -69,15 +69,12 @@ def main():
         print(
             "Commands: y [SKU] + Enter, n + Enter, add SKU, remove SKU, or q + Enter."
         )
-        live_price_cents = 1000
-        print("Live pricing: $10.00 per accepted product; REMOVE subtracts $10.00.")
         pipeline.process_video(
             source,
             display=True,
-            unit_price_cents=live_price_cents,
             terminal_controls=True,
         )
-        print_cart_summary(session, catalog, live_price_cents)
+        print_cart_summary(session, catalog)
         return
 
     if args.mode == "image":

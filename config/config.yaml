@@ -9,7 +9,7 @@ ignore_classes: [person]               # never tracked for cart events
 barcode: {enabled: true, backend: zxing}   # zxing | opencv
 catalog:
   path: data/catalog.json
-  allow_class_only_sku: false          # generic class -> SKU is NOT trusted by default
+  allow_class_only_sku: true           # unique COCO class -> configured $10 SKU
   conflict_on_class_mismatch: true
 video: {frame_stride: 1}
 tracker: {frame_rate: 30, confirm_hits: 3, removal_misses: 15}
@@ -20,4 +20,4 @@ events:
   min_frames_confirm: 3                # consecutive frames needed to confirm inside/outside
   max_lost_frames: 15
   reject_below_detector_conf: 0.35     # mean raw detector confidence below this -> REJECTED
-  auto_accept_requires_barcode: true
+  auto_accept_requires_barcode: false
