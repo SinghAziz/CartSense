@@ -1,0 +1,1 @@
+"""Store-owned product catalogue."""

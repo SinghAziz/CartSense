@@ -1,6 +1,6 @@
 # 03 — Catalogue models, admin, CSV import
 
-Status: ready
+Status: done
 Blocked by: 02
 
 ## What
