@@ -1,6 +1,6 @@
 # 17 — UAT automation and placeholder sweep
 
-Status: ready
+Status: done
 Blocked by: 12, 14, 15
 
 ## What
@@ -18,3 +18,4 @@ Automate the eight testable PRD §12 criteria as Django tests, and sweep every s
 ## Notes
 
 The honesty sweep is a deliverable, not polish. A reviewer who mistakes a stub for a bug is a failure of the UI.
+

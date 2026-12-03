@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import PhaseNotice from "../PhaseNotice";
 import Catalogue from "./Catalogue";
 import Exceptions from "./Exceptions";
 import Overview from "./Overview";
@@ -201,6 +202,8 @@ export default function Dashboard() {
       {tab === "overview" && <Overview storeFilter={storeFilter} />}
 
       {tab === "sessions" && <Sessions storeFilter={storeFilter} />}
+
+      <PhaseNotice />
     </main>
   );
 }

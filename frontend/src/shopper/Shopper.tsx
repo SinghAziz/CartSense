@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import PhaseNotice from "../PhaseNotice";
 import {
   ApiError,
   api,
@@ -567,6 +568,8 @@ export default function Shopper() {
           </section>
         </div>
       )}
+
+      <PhaseNotice />
     </main>
   );
 }

@@ -447,3 +447,23 @@ a.button {
 a.button:hover {
   border-color: #b9b9b1;
 }
+
+.phase-notice {
+  margin-top: 1rem;
+  border-style: dashed;
+  background: #fbfbf9;
+}
+
+.phase-notice h2 {
+  font-size: 1rem;
+  margin-bottom: 0.25rem;
+}
+
+.phase-notice ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: #3c3c39;
+}
