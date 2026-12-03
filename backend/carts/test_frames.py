@@ -187,6 +187,95 @@ class FrameEndpointTests(TestCase):
         self.assertEqual(response.json()["cart"], {"lines": [], "item_count": 0})
         self.assertEqual(response.json()["exceptions"], [])
 
+    def test_manual_add_applies_to_the_cart(self):
+        response = self.client.post(
+            f"/api/sessions/{self.session.session_id}/manual-events",
+            {"sku_code": "SKU-1001", "event_type": "ADD"},
+            content_type="application/json",
+            **self._auth(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["cart"]["item_count"], 1)
+
+    def test_manual_event_rejects_an_unknown_sku_and_bad_type(self):
+        url = f"/api/sessions/{self.session.session_id}/manual-events"
+        unknown = self.client.post(
+            url,
+            {"sku_code": "SKU-GHOST", "event_type": "ADD"},
+            content_type="application/json",
+            **self._auth(),
+        )
+        bad_type = self.client.post(
+            url,
+            {"sku_code": "SKU-1001", "event_type": "UNKNOWN"},
+            content_type="application/json",
+            **self._auth(),
+        )
+
+        self.assertEqual(unknown.status_code, 400)
+        self.assertEqual(bad_type.status_code, 400)
+        self.assertEqual(CartLine.objects.count(), 0)
+
+    def test_close_is_blocked_while_an_exception_is_open(self):
+        from carts.services import CartService
+        from ml.common import Event
+
+        CartService(self.session).submit(
+            Event(
+                event_id="E-review",
+                session_id=self.session.session_id,
+                timestamp="2026-12-03T12:00:00+00:00",
+                media_time_s=0.0,
+                event_type="ADD",
+                state="NEEDS_REVIEW",
+                sku_id="SKU-1001",
+                track_id=1,
+                verification="CLASS_ONLY",
+                detector_confidence=0.5,
+                evidence="one bottle",
+                dedupe_key="k",
+            )
+        )
+
+        response = self.client.post(
+            f"/api/sessions/{self.session.session_id}/close", **self._auth()
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(len(response.json()["exceptions"]), 1)
+        self.assertEqual(ShoppingSession.objects.get().status, ShoppingSession.OPEN)
+
+    def test_close_succeeds_and_evicts_the_runner(self):
+        runner = self._runner([])
+        with patch("carts.perception.build_runner", return_value=runner):
+            self._post()
+
+        response = self.client.post(
+            f"/api/sessions/{self.session.session_id}/close", **self._auth()
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["closed"])
+        self.assertEqual(response.json()["session"]["status"], ShoppingSession.CLOSED)
+        self.assertEqual(registry._runners, {})
+
+    def test_session_events_are_listed_in_order(self):
+        self.client.post(
+            f"/api/sessions/{self.session.session_id}/manual-events",
+            {"sku_code": "SKU-1001", "event_type": "ADD"},
+            content_type="application/json",
+            **self._auth(),
+        )
+
+        response = self.client.get(
+            f"/api/sessions/{self.session.session_id}/events", **self._auth()
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()["events"]), 1)
+        self.assertEqual(response.json()["events"][0]["state"], "ACCEPTED")
+
 
 class StoreListTests(TestCase):
     def test_store_list_is_public_and_counts_active_products(self):

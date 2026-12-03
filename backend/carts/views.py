@@ -12,10 +12,15 @@ from rest_framework.response import Response
 
 from carts.auth import IsDevice
 from carts.crops import crop_jpeg
-from carts.models import Device, ShoppingSession
+from carts.models import AuditLog, Device, ShoppingSession
 from carts.perception import registry
-from carts.presenters import session_payload, session_state
-from carts.services import CartService
+from carts.presenters import (
+    exception_payload,
+    open_exceptions,
+    session_payload,
+    session_state,
+)
+from carts.services import CartError, CartService
 from catalogue.models import Product, Store
 
 MAX_FRAME_BYTES = 3 * 1024 * 1024
@@ -162,6 +167,90 @@ def submit_frame(request, session_id):
         session.touch_frame()
 
     return Response({**session_state(session), "new_events": new_events})
+
+
+@api_view(["POST"])
+@permission_classes([IsDevice])
+def manual_event(request, session_id):
+    """An operator's own claim, e.g. when the camera missed an item."""
+    session = _device_session(request, session_id)
+    if session is None:
+        return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
+    if session.status != ShoppingSession.OPEN:
+        return Response(
+            {"detail": "session is closed"}, status=status.HTTP_409_CONFLICT
+        )
+    event_type = str(request.data.get("event_type", "")).upper()
+    sku_code = str(request.data.get("sku_code", ""))
+    product = session.store.products.filter(sku_code=sku_code, active=True).first()
+    if product is None:
+        return Response(
+            {"detail": f"unknown SKU for this store: {sku_code}"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    reason = str(request.data.get("reason", "")).strip() or "entered by the shopper"
+    try:
+        CartService(session).manual_event(event_type, product, reason)
+    except CartError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(session_state(session))
+
+
+@api_view(["POST"])
+@permission_classes([IsDevice])
+def close_session(request, session_id):
+    """Verify and close. An open exception blocks closure (FR-08)."""
+    session = _device_session(request, session_id)
+    if session is None:
+        return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
+    if session.status != ShoppingSession.OPEN:
+        return Response(
+            {"detail": "session is already closed"},
+            status=status.HTTP_409_CONFLICT,
+        )
+    unresolved = open_exceptions(session)
+    if unresolved.exists():
+        return Response(
+            {
+                "detail": "resolve open exceptions before checkout",
+                "exceptions": [exception_payload(r) for r in unresolved],
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+    state = session_state(session)
+    session.close()
+    registry.evict(session.session_id)
+    AuditLog.objects.create(
+        session=session,
+        action="SESSION_CLOSED",
+        detail={"total_paise": state["bill"]["total_paise"]},
+    )
+    return Response({**session_state(session), "closed": True})
+
+
+@api_view(["GET"])
+@permission_classes([IsDevice])
+def session_events(request, session_id):
+    session = _device_session(request, session_id)
+    if session is None:
+        return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
+    return Response(
+        {
+            "events": [
+                {
+                    "event_id": event.event_id,
+                    "event_type": event.event_type,
+                    "state": event.state,
+                    "processing_status": event.processing_status,
+                    "sku_code": event.product.sku_code if event.product else None,
+                    "detector_score": event.detector_score,
+                    "evidence": event.evidence,
+                    "created_at": event.created_at.isoformat(),
+                }
+                for event in session.events.select_related("product")
+            ]
+        }
+    )
 
 
 @api_view(["GET"])

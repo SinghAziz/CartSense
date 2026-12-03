@@ -1,6 +1,6 @@
 # 09 — Shopper UI
 
-Status: ready
+Status: done
 Blocked by: 06, 07, 08
 
 ## What
@@ -19,3 +19,4 @@ The FR-05 screen: store picker, start session, camera preview, capture loop at 2
 ## Notes
 
 Browser-side capture only: `getUserMedia` → canvas → JPEG blob. No inference in the browser.
+
