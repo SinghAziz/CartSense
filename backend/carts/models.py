@@ -238,6 +238,26 @@ class Exception(models.Model):
         return f"{self.event.event_id}: {self.reason}"
 
 
+class Transaction(models.Model):
+    """The frozen bill at the moment a session closed.
+
+    No money moves here (ADR-0003); this records what was verified and for how
+    much, so the cart cannot drift after closure.
+    """
+
+    session = models.OneToOneField(
+        ShoppingSession, on_delete=models.PROTECT, related_name="transaction"
+    )
+    subtotal_paise = models.BigIntegerField()
+    tax_paise = models.BigIntegerField()
+    total_paise = models.BigIntegerField()
+    verification_status = models.CharField(max_length=20)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.session.session_id} {self.total_paise}"
+
+
 class AuditLog(models.Model):
     """Append-only record of every decision that touched the cart."""
 

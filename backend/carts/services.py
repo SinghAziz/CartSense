@@ -15,7 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from carts.crops import save_crop
-from carts.models import AuditLog, CartEvent, CartLine
+from carts.models import AuditLog, CartEvent, CartLine, ShoppingSession
 from carts.models import Exception as ReviewException
 
 MODIFYING_TYPES = (CartEvent.Type.ADD, CartEvent.Type.REMOVE)
@@ -59,6 +59,7 @@ class CartService:
 
     def submit(self, event, crop_bytes=None):
         """Record an incoming Cart Event and apply it only if it is already accepted."""
+        self._ensure_open()
         with transaction.atomic():
             if self._is_duplicate(event):
                 self._audit(
@@ -124,6 +125,7 @@ class CartService:
 
     def confirm(self, event_id, reason, product=None, event_type=None, by=None):
         """A person answers the question: accept it, possibly as a different product."""
+        self._ensure_open()
         if not (reason or "").strip():
             raise CartError("a reason is required")
         row = self._get_event(event_id)
@@ -176,6 +178,7 @@ class CartService:
         return self._apply(row)
 
     def reject(self, event_id, reason, by=None):
+        self._ensure_open()
         if not (reason or "").strip():
             raise CartError("a reason is required")
         row = self._get_event(event_id)
@@ -197,6 +200,7 @@ class CartService:
 
     def manual_event(self, event_type, product, reason):
         """An operator's own claim, e.g. from a single image that has no temporal evidence."""
+        self._ensure_open()
         if event_type not in MODIFYING_TYPES:
             raise CartError("choose ADD or REMOVE")
         if product.store_id != self.session.store_id:
@@ -221,6 +225,10 @@ class CartService:
         )
 
     # -------------------------------------------------------------- internals
+
+    def _ensure_open(self):
+        if self.session.status != ShoppingSession.OPEN:
+            raise CartError("session is closed")
 
     def _apply(self, row):
         with transaction.atomic():

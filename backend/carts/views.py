@@ -3,6 +3,7 @@
 import cv2
 import numpy as np
 from django.core.exceptions import RequestDataTooBig
+from django.db import transaction as db_transaction
 from django.db.models import Count, Max, Q
 from django.utils import timezone
 from rest_framework import status
@@ -10,9 +11,10 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from carts.billing import compute_bill
 from carts.auth import IsDevice
 from carts.crops import crop_jpeg
-from carts.models import AuditLog, Device, ShoppingSession
+from carts.models import AuditLog, Device, ShoppingSession, Transaction
 from carts.perception import registry
 from carts.presenters import (
     exception_payload,
@@ -208,24 +210,53 @@ def close_session(request, session_id):
             {"detail": "session is already closed"},
             status=status.HTTP_409_CONFLICT,
         )
-    unresolved = open_exceptions(session)
-    if unresolved.exists():
-        return Response(
-            {
-                "detail": "resolve open exceptions before checkout",
-                "exceptions": [exception_payload(r) for r in unresolved],
-            },
-            status=status.HTTP_409_CONFLICT,
+    with db_transaction.atomic():
+        session = ShoppingSession.objects.select_for_update().get(pk=session.pk)
+        if session.status != ShoppingSession.OPEN:
+            return Response(
+                {"detail": "session is already closed"},
+                status=status.HTTP_409_CONFLICT,
+            )
+        unresolved = open_exceptions(session)
+        if unresolved.exists():
+            return Response(
+                {
+                    "detail": "resolve open exceptions before checkout",
+                    "exceptions": [exception_payload(r) for r in unresolved],
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        bill = compute_bill(session)
+        session.close()
+        record = Transaction.objects.create(
+            session=session,
+            subtotal_paise=bill["subtotal_paise"],
+            tax_paise=bill["tax_paise"],
+            total_paise=bill["total_paise"],
+            verification_status=bill["status"],
         )
-    state = session_state(session)
-    session.close()
+        AuditLog.objects.create(
+            session=session,
+            action="SESSION_CLOSED",
+            detail={
+                "total_paise": bill["total_paise"],
+                "verification_status": bill["status"],
+            },
+        )
     registry.evict(session.session_id)
-    AuditLog.objects.create(
-        session=session,
-        action="SESSION_CLOSED",
-        detail={"total_paise": state["bill"]["total_paise"]},
+    return Response(
+        {
+            **session_state(session),
+            "closed": True,
+            "transaction": {
+                "subtotal_paise": record.subtotal_paise,
+                "tax_paise": record.tax_paise,
+                "total_paise": record.total_paise,
+                "verification_status": record.verification_status,
+                "created_at": record.created_at.isoformat(),
+            },
+        }
     )
-    return Response({**session_state(session), "closed": True})
 
 
 @api_view(["GET"])

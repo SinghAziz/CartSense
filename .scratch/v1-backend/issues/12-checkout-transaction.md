@@ -1,6 +1,6 @@
 # 12 — Checkout verification, transaction, closure
 
-Status: ready
+Status: done
 Blocked by: 05, 07, 10
 
 ## What
@@ -18,3 +18,4 @@ Blocked by: 05, 07, 10
 ## Notes
 
 No money moves here (ADR-0003). Verification status records how the bill was checked, not whether it was paid.
+
