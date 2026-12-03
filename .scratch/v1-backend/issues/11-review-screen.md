@@ -1,6 +1,6 @@
 # 11 — Exception review screen
 
-Status: ready
+Status: done
 Blocked by: 08, 10
 
 ## What
@@ -18,3 +18,4 @@ Dashboard queue of open exceptions: crop thumbnail, event type, detector score, 
 ## Notes
 
 FR-07 and UAT 6 live here. Staff corrections are the product's honesty mechanism, not an edge case.
+

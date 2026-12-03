@@ -44,8 +44,13 @@ export type Bill = {
 export type ExceptionItem = {
   id: number;
   event_id: string;
+  session_id: string;
+  store: string;
   reason: string;
   status: string;
+  resolution: string;
+  resolved_sku_code: string | null;
+  resolved_at: string | null;
   event_type: string;
   sku_code: string | null;
   detector_score: number | null;

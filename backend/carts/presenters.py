@@ -38,8 +38,15 @@ def exception_payload(review):
     return {
         "id": review.id,
         "event_id": review.event.event_id,
+        "session_id": review.event.session.session_id,
+        "store": review.event.session.store.slug,
         "reason": review.reason,
         "status": review.status,
+        "resolution": review.resolution,
+        "resolved_sku_code": (
+            review.resolved_product.sku_code if review.resolved_product else None
+        ),
+        "resolved_at": (review.resolved_at.isoformat() if review.resolved_at else None),
         "event_type": review.event.event_type,
         "sku_code": review.event.product.sku_code if review.event.product else None,
         "detector_score": review.event.detector_score,

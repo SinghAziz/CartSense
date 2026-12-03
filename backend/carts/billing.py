@@ -18,7 +18,7 @@ def open_exceptions(session):
     """The one definition of "still needs a person" for a session."""
     return ReviewException.objects.filter(
         event__session=session, status=ReviewException.Status.OPEN
-    ).select_related("event", "event__product")
+    ).select_related("event", "event__product", "event__session__store")
 
 
 def _tax_paise(line_total, tax_rate):

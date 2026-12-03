@@ -17,7 +17,7 @@ MODIFYING_ACTIONS = ("confirm", "correct", "reject")
 def _scoped_exceptions(user, store_slug=""):
     reviews = ReviewException.objects.filter(
         event__session__store__in=stores_for(user)
-    ).select_related("event__product", "event__session__store")
+    ).select_related("event__product", "event__session__store", "resolved_product")
     return (
         reviews.filter(event__session__store__slug=store_slug)
         if store_slug

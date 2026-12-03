@@ -32,8 +32,28 @@ export default function Shopper() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
+  const pollRef = useRef<number | null>(null);
   const inFlightRef = useRef(false);
   const sessionIdRef = useRef<string | null>(null);
+
+  const stopPolling = useCallback(() => {
+    if (pollRef.current !== null) {
+      window.clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  }, []);
+
+  const startPolling = useCallback(
+    (sessionId: string) => {
+      stopPolling();
+      pollRef.current = window.setInterval(() => {
+        void api<SessionState>(`/api/sessions/${sessionId}`)
+          .then(setState)
+          .catch(() => undefined);
+      }, 2500);
+    },
+    [stopPolling],
+  );
 
   const stopCapture = useCallback(() => {
     if (timerRef.current !== null) {
@@ -129,6 +149,13 @@ export default function Shopper() {
   }, [captureOnce, stopCapture]);
 
   useEffect(() => {
+    return () => {
+      stopCamera();
+      stopPolling();
+    };
+  }, [stopCamera, stopPolling]);
+
+  useEffect(() => {
     void ensureDevice().catch((reason: Error) =>
       setNotice(`Device registration failed: ${reason.message}`),
     );
@@ -136,8 +163,7 @@ export default function Shopper() {
       .then((response) => response.json())
       .then((body: { stores: Store[] }) => setStores(body.stores))
       .catch(() => setNotice("Could not load the store list."));
-    return () => stopCamera();
-  }, [stopCamera]);
+  }, []);
 
   const startSession = async (store: Store) => {
     setBusy(true);
@@ -160,6 +186,7 @@ export default function Shopper() {
       setState(sessionState);
       setCatalogue(productList.products);
       setManualSku(productList.products[0]?.sku_code ?? "");
+      startPolling(session.session_id);
       void startCamera();
     } catch (reason) {
       setNotice(
@@ -174,6 +201,7 @@ export default function Shopper() {
 
   const endSession = () => {
     stopCamera();
+    stopPolling();
     sessionIdRef.current = null;
     setState(null);
     setCatalogue([]);
@@ -219,6 +247,7 @@ export default function Shopper() {
       setState(next);
       setClosed(true);
       stopCamera();
+      stopPolling();
     } catch (reason) {
       setNotice(reason instanceof ApiError ? reason.detail : String(reason));
     } finally {
