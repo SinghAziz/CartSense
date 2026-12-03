@@ -1,6 +1,6 @@
 # 16 — Seed data and the demo script
 
-Status: ready
+Status: done
 Blocked by: 03, 13
 
 ## What
@@ -18,3 +18,4 @@ A repeatable seed command: two stores, staff users for each role, and roughly a 
 ## Notes
 
 Pick demo products whose packaging the current model detects at all, and whose barcode is legible at 640×480. This is the difference between a demo and an apology.
+
