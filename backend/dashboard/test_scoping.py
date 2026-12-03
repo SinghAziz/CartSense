@@ -179,6 +179,9 @@ class ScopingTests(TestCase):
         ):
             self.assertIn(self.client.get(path).status_code, (401, 403), path)
 
+    def test_anonymous_staff_calls_get_403(self):
+        self.assertEqual(self.client.get("/api/staff/sessions").status_code, 403)
+
     def test_a_device_token_cannot_use_staff_endpoints(self):
         _, token = Device.register()
 

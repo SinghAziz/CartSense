@@ -67,6 +67,7 @@ export default function Shopper() {
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
+    setConnection("idle");
     setCamera("off");
   }, [stopCapture]);
 
@@ -200,6 +201,25 @@ export default function Shopper() {
   };
 
   const endSession = () => {
+    const sessionId = sessionIdRef.current;
+    if (sessionId && !closed) {
+      void api<SessionState>(`/api/sessions/${sessionId}/close`, {
+        method: "POST",
+      })
+        .then(resetSession)
+        .catch((reason: unknown) =>
+          setNotice(
+            reason instanceof ApiError
+              ? `${reason.detail} Finish this cart from the checkout panel first.`
+              : String(reason),
+          ),
+        );
+      return;
+    }
+    resetSession();
+  };
+
+  const resetSession = () => {
     stopCamera();
     stopPolling();
     sessionIdRef.current = null;
@@ -325,9 +345,18 @@ export default function Shopper() {
                   Connection lost — frames are not reaching the server. Retrying.
                 </span>
               )}
-              {connection === "ok" &&
+              {camera !== "live" && connection !== "lost" && (
+                <span>
+                  Camera is off; no frames are being sent. The cart below still
+                  reflects the last accepted events.
+                </span>
+              )}
+              {camera === "live" &&
+                connection === "ok" &&
                 `Sending about ${Math.round(1000 / CAPTURE_INTERVAL_MS)} frames per second.`}
-              {connection === "idle" && "Waiting for the first frame."}
+              {camera === "live" &&
+                connection === "idle" &&
+                "Waiting for the first frame."}
             </p>
             <div className="row">
               {camera === "live" ? (

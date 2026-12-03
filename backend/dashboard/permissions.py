@@ -37,14 +37,6 @@ def can_manage_store(user, store):
     ).exists()
 
 
-def can_view_store(user, store):
-    return is_platform_admin(user) or user.store_roles.filter(store=store).exists()
-
-
-def role_names(user):
-    return set(user.store_roles.values_list("role", flat=True))
-
-
 def user_payload(user):
     return {
         "username": user.username,
@@ -58,10 +50,7 @@ def user_payload(user):
 
 
 class IsStaff(BasePermission):
+    """May use the dashboard: a staff role, a store manager or a platform admin."""
+
     def has_permission(self, request, view):
         return is_staff_user(request.user)
-
-
-class IsPlatformAdmin(BasePermission):
-    def has_permission(self, request, view):
-        return is_platform_admin(request.user)

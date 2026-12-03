@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import Catalogue from "./Catalogue";
 import Exceptions from "./Exceptions";
 import {
   StaffError,
@@ -7,6 +8,7 @@ import {
   staffLogout,
   type StaffIdentity,
   type StaffProduct,
+  type StaffStore,
 } from "./staffApi";
 
 type Tab = "exceptions" | "overview" | "catalogue" | "sessions";
@@ -75,6 +77,7 @@ export default function Dashboard() {
   const [tab, setTab] = useState<Tab>("exceptions");
   const [storeFilter, setStoreFilter] = useState("");
   const [products, setProducts] = useState<StaffProduct[]>([]);
+  const [stores, setStores] = useState<StaffStore[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -95,9 +98,21 @@ export default function Dashboard() {
     }
   }, []);
 
+  const loadStores = useCallback(async () => {
+    try {
+      const body = await staffGet<{ stores: StaffStore[] }>("/api/staff/stores");
+      setStores(body.stores);
+    } catch (reason) {
+      setError(reason instanceof StaffError ? reason.detail : String(reason));
+    }
+  }, []);
+
   useEffect(() => {
-    if (identity?.authenticated) void loadProducts();
-  }, [identity?.authenticated, loadProducts]);
+    if (identity?.authenticated) {
+      void loadProducts();
+      void loadStores();
+    }
+  }, [identity?.authenticated, loadProducts, loadStores]);
 
   if (identity === null) {
     return (
@@ -127,7 +142,9 @@ export default function Dashboard() {
           </p>
         </div>
         <div className="row tight">
-          {identity.stores && identity.stores.length > 1 && (
+          {identity.is_platform_admin &&
+            identity.stores &&
+            identity.stores.length > 1 && (
             <label className="inline">
               Store
               <select
@@ -171,7 +188,15 @@ export default function Dashboard() {
         />
       )}
 
-      {tab !== "exceptions" && (
+      {tab === "catalogue" && (
+        <Catalogue
+          stores={stores}
+          products={products}
+          onChanged={() => void loadProducts()}
+        />
+      )}
+
+      {(tab === "overview" || tab === "sessions") && (
         <section className="card placeholder">
           <h2>{TABS.find((item) => item.id === tab)?.label}</h2>
           <p className="muted">

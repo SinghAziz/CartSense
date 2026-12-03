@@ -372,3 +372,29 @@ button.tab.active {
 .resolve .row {
   margin-top: 0;
 }
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.catalogue-form h3,
+.import h3 {
+  margin: 0;
+}
+
+label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: end;
+  color: var(--ink);
+}
+
+.import {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}

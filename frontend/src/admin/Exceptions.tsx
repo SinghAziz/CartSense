@@ -38,11 +38,14 @@ export default function Exceptions({ storeFilter, products, onChanged }: Props) 
 
   useEffect(() => {
     void load();
+    const timer = window.setInterval(() => void load(), 3000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   const resolve = async (
     item: StaffException,
     action: "confirm" | "correct" | "reject",
+    skuOverride = "",
   ) => {
     const reason = (reasons[item.id] ?? "").trim();
     if (!reason) {
@@ -57,7 +60,7 @@ export default function Exceptions({ storeFilter, products, onChanged }: Props) 
         reason,
         sku_code:
           action === "correct"
-            ? skus[item.id] || item.sku_code || undefined
+            ? skuOverride || item.sku_code || undefined
             : undefined,
       });
       await load();
@@ -112,6 +115,8 @@ export default function Exceptions({ storeFilter, products, onChanged }: Props) 
           const storeProducts = products.filter(
             (product) => product.store === item.store && product.active,
           );
+          const chosenSku =
+            skus[item.id] ?? item.sku_code ?? storeProducts[0]?.sku_code ?? "";
           return (
             <article className="exception" key={item.id}>
               <div className="exception-crop">
@@ -162,10 +167,9 @@ export default function Exceptions({ storeFilter, products, onChanged }: Props) 
                     <label>
                       Correct to
                       <select
-                        value={skus[item.id] ?? item.sku_code ?? ""}
+                        value={chosenSku}
                         onChange={(event) =>
-                          setSkus({ ...skus, [item.id]: event.target.value })
-                        }
+                          setSkus({ ...skus, [item.id]: event.target.value })}
                       >
                         {storeProducts.map((product) => (
                           <option key={product.id} value={product.sku_code}>
@@ -184,8 +188,10 @@ export default function Exceptions({ storeFilter, products, onChanged }: Props) 
                         Confirm
                       </button>
                       <button
-                        disabled={busyId === item.id || storeProducts.length === 0}
-                        onClick={() => void resolve(item, "correct")}
+                        disabled={
+                          busyId === item.id || !chosenSku
+                        }
+                        onClick={() => void resolve(item, "correct", chosenSku)}
                       >
                         Correct
                       </button>

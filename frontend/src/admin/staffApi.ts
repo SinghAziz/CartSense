@@ -10,6 +10,13 @@ export type StaffIdentity = {
   stores?: string[];
 };
 
+export type StaffStore = {
+  slug: string;
+  name: string;
+  location: string;
+  can_manage: boolean;
+};
+
 export type StaffProduct = {
   id: number;
   store: string;
@@ -21,6 +28,7 @@ export type StaffProduct = {
   active: boolean;
   barcodes: string[];
   detector_classes: string[];
+  can_manage: boolean;
 };
 
 export type StaffException = ExceptionItem & {
@@ -91,4 +99,18 @@ export function staffLogin(
 
 export function staffLogout(): Promise<unknown> {
   return staffSend("/api/auth/logout", "POST", {});
+}
+
+export async function staffUpload<T>(
+  path: string,
+  form: FormData,
+): Promise<T> {
+  return parse<T>(
+    await fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRFToken": csrfToken() },
+      body: form,
+    }),
+  );
 }

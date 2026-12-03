@@ -1,6 +1,6 @@
 # 13 — Catalogue UI on the store profile
 
-Status: ready
+Status: done
 Blocked by: 03, 10
 
 ## What
@@ -18,3 +18,4 @@ Dashboard catalogue management: list and search products, add a product (SKU, na
 ## Notes
 
 "A store profile can add different SKUs" is this ticket. It must not require a code change or a deploy.
+

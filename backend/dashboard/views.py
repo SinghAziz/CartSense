@@ -14,9 +14,9 @@ from rest_framework.response import Response
 from carts.billing import compute_bill, open_exceptions
 from carts.models import CartEvent, ShoppingSession
 from carts.models import Exception as ReviewException
-from catalogue.models import Product
 from dashboard.permissions import (
     IsStaff,
+    can_manage_store,
     is_staff_user,
     stores_for,
     user_payload,
@@ -69,36 +69,15 @@ def _scoped_stores(request):
 @permission_classes([IsStaff])
 def store_choices(request):
     return Response(
-        {"stores": list(stores_for(request.user).values("slug", "name", "location"))}
-    )
-
-
-@api_view(["GET"])
-@permission_classes([IsStaff])
-def product_list(request):
-    products = (
-        Product.objects.filter(store__in=_scoped_stores(request))
-        .select_related("store")
-        .prefetch_related("barcodes", "detector_classes")
-    )
-    return Response(
         {
-            "products": [
+            "stores": [
                 {
-                    "id": product.id,
-                    "store": product.store.slug,
-                    "sku_code": product.sku_code,
-                    "name": product.name,
-                    "category": product.category,
-                    "price_paise": product.price_paise,
-                    "tax_rate": str(product.tax_rate),
-                    "active": product.active,
-                    "barcodes": [b.barcode for b in product.barcodes.all()],
-                    "detector_classes": [
-                        d.label for d in product.detector_classes.all()
-                    ],
+                    "slug": store.slug,
+                    "name": store.name,
+                    "location": store.location,
+                    "can_manage": can_manage_store(request.user, store),
                 }
-                for product in products
+                for store in stores_for(request.user)
             ]
         }
     )
@@ -236,9 +215,7 @@ def sessions_csv(request):
                 session.closed_at.isoformat() if session.closed_at else "",
                 bill["total_paise"],
                 bill["status"],
-                ReviewException.objects.filter(
-                    event__session=session, status=ReviewException.Status.OPEN
-                ).count(),
+                open_exceptions(session).count(),
             ]
         )
     response = HttpResponse(buffer.getvalue(), content_type="text/csv")
