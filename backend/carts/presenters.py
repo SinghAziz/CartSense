@@ -1,5 +1,6 @@
 """Wire shapes shared by the session endpoints and the frame endpoint."""
 
+from carts.billing import compute_bill
 from carts.models import CartEvent, CartLine
 from carts.models import Exception as ReviewException
 
@@ -59,6 +60,7 @@ def session_state(session):
     return {
         "session": session_payload(session),
         "cart": cart_payload(session),
+        "bill": compute_bill(session),
         "exceptions": [
             exception_payload(review) for review in open_exceptions(session)
         ],

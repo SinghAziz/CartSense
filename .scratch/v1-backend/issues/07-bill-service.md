@@ -1,6 +1,6 @@
 # 07 — Bill service
 
-Status: ready
+Status: done
 Blocked by: 03, 05
 
 ## What
