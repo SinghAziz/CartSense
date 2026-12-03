@@ -147,8 +147,8 @@ def submit_frame(request, session_id):
     cart = CartService(session)
     new_events = []
     for event in result.events:
-        crop = crop_jpeg(result.frame, result.bboxes.get(event.track_id))
-        applied = cart.submit(event, crop_jpeg=crop)
+        crop = crop_jpeg(result.frame, result.bboxes.get(event.track_id) or event.bbox)
+        applied = cart.submit(event, crop_bytes=crop)
         new_events.append(
             {
                 "event_id": event.event_id,

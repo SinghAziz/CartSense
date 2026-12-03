@@ -3,12 +3,22 @@
 The bill never reads a current catalogue price. Unit price, tax rate and name
 were captured when the line was created, so a later catalogue edit cannot
 rewrite a bill (ADR-0004). All money is integer paise.
+
+`CONFIRMED_UNPAID` describes how the bill was checked, never whether money
+moved. No bill decision reads payment state (ADR-0003).
 """
 
 from decimal import ROUND_HALF_UP, Decimal
 
 from carts.models import CartLine
 from carts.models import Exception as ReviewException
+
+
+def open_exceptions(session):
+    """The one definition of "still needs a person" for a session."""
+    return ReviewException.objects.filter(
+        event__session=session, status=ReviewException.Status.OPEN
+    ).select_related("event", "event__product")
 
 
 def _tax_paise(line_total, tax_rate):
@@ -53,11 +63,11 @@ def compute_bill(session):
             }
         )
 
-    open_count = ReviewException.objects.filter(
-        event__session=session, status=ReviewException.Status.OPEN
-    ).count()
-    if open_count:
-        warnings.append(f"{open_count} event(s) need review - not included in bill")
+    unresolved = list(open_exceptions(session))
+    if unresolved:
+        warnings.append(
+            f"{len(unresolved)} event(s) need review - not included in bill"
+        )
 
     return {
         "lines": lines,
@@ -65,11 +75,7 @@ def compute_bill(session):
         "tax_paise": tax_total,
         "total_paise": subtotal + tax_total,
         "currency": session.store.currency,
-        "status": ("PROVISIONAL" if (open_count or unpriced) else "CONFIRMED_UNPAID"),
+        "status": ("PROVISIONAL" if (unresolved or unpriced) else "CONFIRMED_UNPAID"),
         "warnings": warnings,
-        "unresolved_events": list(
-            ReviewException.objects.filter(
-                event__session=session, status=ReviewException.Status.OPEN
-            ).values_list("event__event_id", flat=True)
-        ),
+        "unresolved_events": [review.event.event_id for review in unresolved],
     }

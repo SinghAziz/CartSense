@@ -84,7 +84,8 @@ class ExceptionTests(TestCase):
 
     def _unresolved(self, sku="SKU-1001", crop=b"jpeg-bytes"):
         event = incoming(sku)
-        self.cart.submit(event, crop_jpeg=crop)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.cart.submit(event, crop_bytes=crop)
         return ReviewException.objects.get(event__event_id=event.event_id)
 
     def test_unresolved_event_opens_one_exception_with_one_crop(self):

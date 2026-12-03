@@ -57,7 +57,7 @@ class CartService:
 
     # --------------------------------------------------------------- writes
 
-    def submit(self, event, crop_jpeg=None):
+    def submit(self, event, crop_bytes=None):
         """Record an incoming Cart Event and apply it only if it is already accepted."""
         with transaction.atomic():
             if self._is_duplicate(event):
@@ -118,7 +118,7 @@ class CartService:
             row.save(update_fields=["processing_status"])
             if row.state == CartEvent.State.NEEDS_REVIEW:
                 self._open_exception(
-                    row, "unresolved or low-confidence event", crop_jpeg=crop_jpeg
+                    row, "unresolved or low-confidence event", crop_bytes=crop_bytes
                 )
             return False
 
@@ -313,7 +313,7 @@ class CartService:
         )
         return by_id or by_key
 
-    def _open_exception(self, row, reason, crop_jpeg=None):
+    def _open_exception(self, row, reason, crop_bytes=None):
         review, created = ReviewException.objects.get_or_create(
             event=row, defaults={"reason": reason}
         )
@@ -322,8 +322,10 @@ class CartService:
             review.resolution = ReviewException.Resolution.NONE
             review.reason = reason
             review.save(update_fields=["status", "resolution", "reason"])
-        if crop_jpeg and not review.crop:
-            save_crop(review, crop_jpeg)
+        if crop_bytes and not review.crop:
+            # Only write the file if the transaction commits, so a rollback
+            # cannot leave an unreferenced crop behind.
+            transaction.on_commit(lambda: save_crop(review, crop_bytes))
 
     def _close_exception(self, row, status, resolution, product, event_type, by):
         review = ReviewException.objects.filter(event=row).first()

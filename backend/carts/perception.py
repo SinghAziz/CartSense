@@ -46,6 +46,8 @@ def catalog_for(store):
             CatalogProduct(
                 sku_id=product.sku_code,
                 name=product.name,
+                # Paise and cents are both 1/100 of the currency unit; the ML
+                # catalogue names the field "cents" because it predates INR.
                 price_cents=product.price_paise,
                 category=product.category,
                 barcodes=[barcode.barcode for barcode in product.barcodes.all()],

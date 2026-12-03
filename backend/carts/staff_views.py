@@ -19,14 +19,14 @@ from carts.services import CartError, CartService
 MODIFYING_ACTIONS = ("confirm", "correct", "reject")
 
 
-def _staff_only(request):
+def _is_staff_caller(request):
     return not isinstance(request.user, Device)
 
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def exception_list(request):
-    if not _staff_only(request):
+    if not _is_staff_caller(request):
         return Response({"detail": "staff only"}, status=status.HTTP_403_FORBIDDEN)
     reviews = ReviewException.objects.select_related(
         "event__product", "event__session__store"
@@ -45,7 +45,7 @@ def exception_list(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def exception_crop(request, pk):
-    if not _staff_only(request):
+    if not _is_staff_caller(request):
         return Response({"detail": "staff only"}, status=status.HTTP_403_FORBIDDEN)
     review = ReviewException.objects.filter(pk=pk).first()
     path = crop_file(review) if review else None
@@ -58,7 +58,7 @@ def exception_crop(request, pk):
 @permission_classes([IsAuthenticated])
 def resolve_exception(request, pk):
     """Confirm, correct to another SKU, or reject. Evidence is never rewritten."""
-    if not _staff_only(request):
+    if not _is_staff_caller(request):
         return Response({"detail": "staff only"}, status=status.HTTP_403_FORBIDDEN)
     review = (
         ReviewException.objects.select_related(
