@@ -1,6 +1,6 @@
 # 08 — Exceptions and retained crops
 
-Status: ready
+Status: done
 Blocked by: 05, 06
 
 ## What
@@ -19,3 +19,4 @@ Every `NEEDS_REVIEW` event opens an `Exception` (reason, evidence, frame referen
 ## Notes
 
 The crop is a deliberate, bounded exception to "frames die in RAM" (patent F vs PRD §9). Say so in the module docstring.
+

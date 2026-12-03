@@ -60,6 +60,7 @@ MANIFEST
 # Django backend
 backend/db.sqlite3
 backend/staticfiles/
+backend/crops/
 
 # Frontend
 frontend/node_modules/

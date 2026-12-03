@@ -14,6 +14,7 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 
+from carts.crops import save_crop
 from carts.models import AuditLog, CartEvent, CartLine
 from carts.models import Exception as ReviewException
 
@@ -56,7 +57,7 @@ class CartService:
 
     # --------------------------------------------------------------- writes
 
-    def submit(self, event):
+    def submit(self, event, crop_jpeg=None):
         """Record an incoming Cart Event and apply it only if it is already accepted."""
         with transaction.atomic():
             if self._is_duplicate(event):
@@ -116,7 +117,9 @@ class CartService:
             )
             row.save(update_fields=["processing_status"])
             if row.state == CartEvent.State.NEEDS_REVIEW:
-                self._open_exception(row, "unresolved or low-confidence event")
+                self._open_exception(
+                    row, "unresolved or low-confidence event", crop_jpeg=crop_jpeg
+                )
             return False
 
     def confirm(self, event_id, reason, product=None, event_type=None, by=None):
@@ -310,7 +313,7 @@ class CartService:
         )
         return by_id or by_key
 
-    def _open_exception(self, row, reason):
+    def _open_exception(self, row, reason, crop_jpeg=None):
         review, created = ReviewException.objects.get_or_create(
             event=row, defaults={"reason": reason}
         )
@@ -319,6 +322,8 @@ class CartService:
             review.resolution = ReviewException.Resolution.NONE
             review.reason = reason
             review.save(update_fields=["status", "resolution", "reason"])
+        if crop_jpeg and not review.crop:
+            save_crop(review, crop_jpeg)
 
     def _close_exception(self, row, status, resolution, product, event_type, by):
         review = ReviewException.objects.filter(event=row).first()

@@ -81,6 +81,9 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # The built frontend is served as a single-page app; see api.views.spa_index.
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
 
+# Retained exception crops. Bounded and pruned; see carts.crops.
+CROPS_ROOT = BASE_DIR / "crops"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # A frame is at most 3 MB (carts.views.MAX_FRAME_BYTES); give the upload parser

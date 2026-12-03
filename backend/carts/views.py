@@ -11,6 +11,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from carts.auth import IsDevice
+from carts.crops import crop_jpeg
 from carts.models import Device, ShoppingSession
 from carts.perception import registry
 from carts.presenters import session_payload, session_state
@@ -141,7 +142,8 @@ def submit_frame(request, session_id):
     cart = CartService(session)
     new_events = []
     for event in result.events:
-        applied = cart.submit(event)
+        crop = crop_jpeg(result.frame, result.bboxes.get(event.track_id))
+        applied = cart.submit(event, crop_jpeg=crop)
         new_events.append(
             {
                 "event_id": event.event_id,

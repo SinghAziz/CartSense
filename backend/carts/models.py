@@ -225,6 +225,10 @@ class Exception(models.Model):
         related_name="+",
     )
     resolved_at = models.DateTimeField(null=True, blank=True)
+    # One deliberate exception to "frames die in RAM": a bounded 200x200 crop that
+    # lets a reviewer see what the camera saw. Deleted 24 h after resolution.
+    crop = models.CharField(max_length=200, blank=True)
+    crop_deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
