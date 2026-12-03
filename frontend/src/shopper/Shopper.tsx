@@ -38,6 +38,17 @@ export default function Shopper() {
   const pollRef = useRef<number | null>(null);
   const inFlightRef = useRef(false);
   const sessionIdRef = useRef<string | null>(null);
+  const closedRef = useRef(false);
+
+  /** Late frame/poll replies must not replace a closed, reset or other session's screen. */
+  const applyState = useCallback(
+    (next: SessionState, sessionId: string): boolean => {
+      if (closedRef.current || sessionId !== sessionIdRef.current) return false;
+      setState(next);
+      return true;
+    },
+    [],
+  );
 
   const stopPolling = useCallback(() => {
     if (pollRef.current !== null) {
@@ -50,12 +61,15 @@ export default function Shopper() {
     (sessionId: string) => {
       stopPolling();
       pollRef.current = window.setInterval(() => {
+        // While frames flow they already carry fresher state; polling only
+        // covers the camera-off case and avoids two writers for one screen.
+        if (timerRef.current !== null) return;
         void api<SessionState>(`/api/sessions/${sessionId}`)
-          .then(setState)
+          .then((next) => applyState(next, sessionId))
           .catch(() => undefined);
       }, 2500);
     },
-    [stopPolling],
+    [applyState, stopPolling],
   );
 
   const stopCapture = useCallback(() => {
@@ -96,7 +110,7 @@ export default function Shopper() {
         headers: { "Content-Type": "image/jpeg" },
         body: blob,
       });
-      setState(next);
+      if (!applyState(next, sessionId)) return;
       setConnection("ok");
       const event = next.new_events?.at(-1);
       if (event) {
@@ -116,7 +130,14 @@ export default function Shopper() {
     } finally {
       inFlightRef.current = false;
     }
-  }, [stopCapture]);
+  }, [applyState, stopCapture]);
+
+  const startCapture = useCallback(() => {
+    stopCapture();
+    timerRef.current = window.setInterval(() => {
+      void captureOnce();
+    }, CAPTURE_INTERVAL_MS);
+  }, [captureOnce, stopCapture]);
 
   const startCamera = useCallback(async () => {
     setCameraError("");
@@ -140,17 +161,14 @@ export default function Shopper() {
         await videoRef.current.play();
       }
       setCamera("live");
-      stopCapture();
-      timerRef.current = window.setInterval(() => {
-        void captureOnce();
-      }, CAPTURE_INTERVAL_MS);
+      startCapture();
     } catch (reason) {
       setCamera("error");
       setCameraError(
         reason instanceof Error ? reason.message : String(reason ?? "camera unavailable"),
       );
     }
-  }, [captureOnce, stopCapture]);
+  }, [startCapture, stopCapture]);
 
   useEffect(() => {
     return () => {
@@ -175,6 +193,7 @@ export default function Shopper() {
     setLastEvent("");
     setClosed(false);
     setPayment(null);
+    closedRef.current = false;
     try {
       await ensureDevice();
       const session = await api<{ session_id: string }>("/api/sessions", {
@@ -224,6 +243,7 @@ export default function Shopper() {
   };
 
   const resetSession = () => {
+    closedRef.current = true;
     stopCamera();
     stopPolling();
     sessionIdRef.current = null;
@@ -251,8 +271,9 @@ export default function Shopper() {
           }),
         },
       );
-      setState(next);
-      setLastEvent(`Manual ${eventType} ${manualSku}`);
+      if (applyState(next, sessionId)) {
+        setLastEvent(`Manual ${eventType} ${manualSku}`);
+      }
     } catch (reason) {
       setNotice(reason instanceof ApiError ? reason.detail : String(reason));
     } finally {
@@ -265,16 +286,19 @@ export default function Shopper() {
     if (!sessionId) return;
     setBusy(true);
     setNotice("");
+    stopCapture();
     try {
       const next = await api<SessionState>(`/api/sessions/${sessionId}/close`, {
         method: "POST",
       });
+      closedRef.current = true;
       setState(next);
       setClosed(true);
       stopCamera();
       stopPolling();
     } catch (reason) {
       setNotice(reason instanceof ApiError ? reason.detail : String(reason));
+      if (streamRef.current) startCapture();
     } finally {
       setBusy(false);
     }

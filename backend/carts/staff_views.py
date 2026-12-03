@@ -6,7 +6,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from carts.crops import crop_file
+from carts.models import ShoppingSession
 from carts.models import Exception as ReviewException
+from carts.perception import registry
 from carts.presenters import exception_payload, session_state
 from carts.services import CartError, CartService
 from dashboard.permissions import IsStaff, stores_for
@@ -75,34 +77,49 @@ def resolve_exception(request, pk):
         )
 
     session = review.event.session
-    cart = CartService(session)
-    try:
-        if action == "reject":
-            cart.reject(review.event.event_id, reason, by=request.user)
-        else:
-            product = review.event.product
-            sku_code = str(request.data.get("sku_code", "")).strip()
-            if sku_code:
-                product = session.store.products.filter(
-                    sku_code=sku_code, active=True
-                ).first()
-                if product is None:
-                    return Response(
-                        {"detail": f"unknown SKU for this store: {sku_code}"},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-            event_type = request.data.get("event_type") or review.event.event_type
-            cart.confirm(
-                review.event.event_id,
-                reason,
-                product=product,
-                event_type=event_type,
-                by=request.user,
+    with registry.session_lock(session.session_id):
+        session.refresh_from_db(fields=["status"])
+        if session.status != ShoppingSession.OPEN:
+            return Response(
+                {"detail": "session is closed"}, status=status.HTTP_409_CONFLICT
             )
-    except CartError as exc:
-        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        review.refresh_from_db(fields=["status"])
+        if review.status != ReviewException.Status.OPEN:
+            return Response(
+                {"detail": "exception is already resolved"},
+                status=status.HTTP_409_CONFLICT,
+            )
 
-    review.refresh_from_db()
-    return Response(
-        {"exception": exception_payload(review), "session": session_state(session)}
-    )
+        cart = CartService(session)
+        try:
+            if action == "reject":
+                cart.reject(review.event.event_id, reason, by=request.user)
+            else:
+                product = review.event.product
+                sku_code = str(request.data.get("sku_code", "")).strip()
+                if sku_code:
+                    product = session.store.products.filter(
+                        sku_code=sku_code, active=True
+                    ).first()
+                    if product is None:
+                        return Response(
+                            {"detail": f"unknown SKU for this store: {sku_code}"},
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
+                event_type = request.data.get("event_type") or review.event.event_type
+                cart.confirm(
+                    review.event.event_id,
+                    reason,
+                    product=product,
+                    event_type=event_type,
+                    by=request.user,
+                )
+        except CartError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        review.refresh_from_db()
+        payload = {
+            "exception": exception_payload(review),
+            "session": session_state(session),
+        }
+    return Response(payload)

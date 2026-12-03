@@ -1,11 +1,14 @@
 """Device registration, shopping sessions and the live frame endpoint."""
 
+from io import BytesIO
+
 import cv2
 import numpy as np
 from django.core.exceptions import RequestDataTooBig
 from django.db import IntegrityError, transaction as db_transaction
 from django.db.models import Count, Max, Q
 from django.utils import timezone
+from PIL import Image
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -27,7 +30,18 @@ from carts.services import CartError, CartService
 from catalogue.models import Product, Store
 
 MAX_FRAME_BYTES = 3 * 1024 * 1024
+# A byte cap does not cap pixels: a small solid JPEG can decode to a huge bitmap.
+MAX_FRAME_PIXELS = 2_000_000
 HEARTBEAT_SECONDS = 5
+
+
+def _jpeg_size(body):
+    """Read only the JPEG header. None means Pillow cannot see an image."""
+    try:
+        with Image.open(BytesIO(body)) as image:
+            return image.size
+    except (Image.DecompressionBombError, OSError, ValueError):
+        return None
 
 
 def _catalogue_version(store):
@@ -137,6 +151,17 @@ def submit_frame(request, session_id):
             {"detail": f"frame exceeds {MAX_FRAME_BYTES} bytes"},
             status=status.HTTP_400_BAD_REQUEST,
         )
+    size = _jpeg_size(body)
+    if size is None:
+        return Response(
+            {"detail": "body is not a decodable image"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if size[0] * size[1] > MAX_FRAME_PIXELS:
+        return Response(
+            {"detail": f"frame exceeds {MAX_FRAME_PIXELS} pixels"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     frame = cv2.imdecode(np.frombuffer(body, np.uint8), cv2.IMREAD_COLOR)
     if frame is None:
         return Response(
@@ -144,32 +169,46 @@ def submit_frame(request, session_id):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    runner = registry.get(session)
-    result = runner.process(frame)
+    # Close and every cart write take this lock, so a bill cannot be frozen
+    # between an in-flight frame's status check and its cart write.
+    with registry.session_lock(session.session_id):
+        session.refresh_from_db(fields=["status", "last_frame_at"])
+        if session.status != ShoppingSession.OPEN:
+            return Response(
+                {"detail": "session is closed", "session_status": session.status},
+                status=status.HTTP_409_CONFLICT,
+            )
 
-    cart = CartService(session)
-    new_events = []
-    for event in result.events:
-        crop = crop_jpeg(result.frame, result.bboxes.get(event.track_id) or event.bbox)
-        applied = cart.submit(event, crop_bytes=crop)
-        new_events.append(
-            {
-                "event_id": event.event_id,
-                "event_type": event.event_type,
-                "state": event.state,
-                "sku_code": event.sku_id,
-                "applied": applied,
-            }
-        )
+        runner = registry.get(session)
+        result = runner.process(frame)
 
-    last_touch = session.last_frame_at
-    if (
-        last_touch is None
-        or (timezone.now() - last_touch).total_seconds() >= HEARTBEAT_SECONDS
-    ):
-        session.touch_frame()
+        cart = CartService(session)
+        new_events = []
+        for event in result.events:
+            crop = crop_jpeg(
+                result.frame, result.bboxes.get(event.track_id) or event.bbox
+            )
+            applied = cart.submit(event, crop_bytes=crop)
+            new_events.append(
+                {
+                    "event_id": event.event_id,
+                    "event_type": event.event_type,
+                    "state": event.state,
+                    "sku_code": event.sku_id,
+                    "applied": applied,
+                }
+            )
 
-    return Response({**session_state(session), "new_events": new_events})
+        last_touch = session.last_frame_at
+        if (
+            last_touch is None
+            or (timezone.now() - last_touch).total_seconds() >= HEARTBEAT_SECONDS
+        ):
+            session.touch_frame()
+
+        payload = session_state(session)
+
+    return Response({**payload, "new_events": new_events})
 
 
 @api_view(["POST"])
@@ -192,11 +231,18 @@ def manual_event(request, session_id):
             status=status.HTTP_400_BAD_REQUEST,
         )
     reason = str(request.data.get("reason", "")).strip() or "entered by the shopper"
-    try:
-        CartService(session).manual_event(event_type, product, reason)
-    except CartError as exc:
-        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-    return Response(session_state(session))
+    with registry.session_lock(session.session_id):
+        session.refresh_from_db(fields=["status"])
+        if session.status != ShoppingSession.OPEN:
+            return Response(
+                {"detail": "session is closed"}, status=status.HTTP_409_CONFLICT
+            )
+        try:
+            CartService(session).manual_event(event_type, product, reason)
+        except CartError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        payload = session_state(session)
+    return Response(payload)
 
 
 @api_view(["POST"])
@@ -211,43 +257,45 @@ def close_session(request, session_id):
             {"detail": "session is already closed"},
             status=status.HTTP_409_CONFLICT,
         )
-    with db_transaction.atomic():
-        session = ShoppingSession.objects.select_for_update().get(pk=session.pk)
-        if session.status != ShoppingSession.OPEN:
-            return Response(
-                {"detail": "session is already closed"},
-                status=status.HTTP_409_CONFLICT,
+    with registry.session_lock(session.session_id):
+        with db_transaction.atomic():
+            session = ShoppingSession.objects.select_for_update().get(pk=session.pk)
+            if session.status != ShoppingSession.OPEN:
+                return Response(
+                    {"detail": "session is already closed"},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            unresolved = open_exceptions(session)
+            if unresolved.exists():
+                return Response(
+                    {
+                        "detail": "resolve open exceptions before checkout",
+                        "exceptions": [exception_payload(r) for r in unresolved],
+                    },
+                    status=status.HTTP_409_CONFLICT,
+                )
+            bill = compute_bill(session)
+            session.close()
+            record = Transaction.objects.create(
+                session=session,
+                subtotal_paise=bill["subtotal_paise"],
+                tax_paise=bill["tax_paise"],
+                total_paise=bill["total_paise"],
+                verification_status=bill["status"],
             )
-        unresolved = open_exceptions(session)
-        if unresolved.exists():
-            return Response(
-                {
-                    "detail": "resolve open exceptions before checkout",
-                    "exceptions": [exception_payload(r) for r in unresolved],
+            AuditLog.objects.create(
+                session=session,
+                action="SESSION_CLOSED",
+                detail={
+                    "total_paise": bill["total_paise"],
+                    "verification_status": bill["status"],
                 },
-                status=status.HTTP_409_CONFLICT,
             )
-        bill = compute_bill(session)
-        session.close()
-        record = Transaction.objects.create(
-            session=session,
-            subtotal_paise=bill["subtotal_paise"],
-            tax_paise=bill["tax_paise"],
-            total_paise=bill["total_paise"],
-            verification_status=bill["status"],
-        )
-        AuditLog.objects.create(
-            session=session,
-            action="SESSION_CLOSED",
-            detail={
-                "total_paise": bill["total_paise"],
-                "verification_status": bill["status"],
-            },
-        )
-    registry.evict(session.session_id)
+        registry.evict(session.session_id)
+        payload = session_state(session)
     return Response(
         {
-            **session_state(session),
+            **payload,
             "closed": True,
             "transaction": {
                 "subtotal_paise": record.subtotal_paise,

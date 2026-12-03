@@ -139,7 +139,15 @@ class SessionRunner:
 class RunnerRegistry:
     def __init__(self):
         self._runners = {}
+        # One lock per session id, shared by frame writes and close. Kept after
+        # eviction so a request that overlapped the close uses the same lock.
+        self._locks = {}
         self._lock = threading.Lock()
+
+    def session_lock(self, session_id):
+        """The write lock for one session's cart and close."""
+        with self._lock:
+            return self._locks.setdefault(session_id, threading.Lock())
 
     def get(self, session):
         with self._lock:
@@ -156,6 +164,7 @@ class RunnerRegistry:
     def clear(self):
         with self._lock:
             self._runners.clear()
+            self._locks.clear()
 
 
 def build_runner(session):

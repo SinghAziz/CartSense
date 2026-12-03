@@ -154,6 +154,22 @@ class FrameEndpointTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("exceeds", response.json()["detail"])
 
+    def test_a_small_file_with_too_many_pixels_is_rejected(self):
+        response = self._post(jpeg_bytes(2000, 1200))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("pixels", response.json()["detail"])
+
+    def test_one_lock_per_session_and_a_distinct_one_for_another(self):
+        self.assertIs(
+            registry.session_lock(self.session.session_id),
+            registry.session_lock(self.session.session_id),
+        )
+        self.assertIsNot(
+            registry.session_lock(self.session.session_id),
+            registry.session_lock("S-another"),
+        )
+
     def test_empty_body_is_a_400(self):
         self.assertEqual(self._post(b"").status_code, 400)
 
