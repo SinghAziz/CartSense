@@ -32,6 +32,7 @@ class _TrackState:
     confidence_scores: list = field(default_factory=list)
     barcodes: list = field(default_factory=list)
     transition_count: int = 0
+    last_bbox: tuple | None = None
 
 
 class EventEngine:
@@ -57,6 +58,7 @@ class EventEngine:
             track_state = self.tracks.setdefault(observation.track_id, _TrackState())
             track_state.observation_count += 1
             track_state.last_frame_index = frame_index
+            track_state.last_bbox = tuple(observation.bbox)
             track_state.label_counts[observation.label] += 1
             track_state.confidence_scores.append(observation.confidence)
             track_state.barcodes.extend(observation.barcodes)
@@ -190,6 +192,8 @@ class EventEngine:
             ),
             dedupe_key=dedupe_key,
             frame_idx=frame_index,
+            bbox=track_state.last_bbox,
+            detector_label=label,
         )
         event.state_history = ["OBSERVED", "TRACKED"]
         event.state = "TRACKED"

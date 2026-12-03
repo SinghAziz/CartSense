@@ -1,6 +1,10 @@
-"""Device registration and session endpoints."""
+"""Device registration, shopping sessions and the live frame endpoint."""
 
-from django.db.models import Max
+import cv2
+import numpy as np
+from django.core.exceptions import RequestDataTooBig
+from django.db.models import Count, Max, Q
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -8,7 +12,13 @@ from rest_framework.response import Response
 
 from carts.auth import IsDevice
 from carts.models import Device, ShoppingSession
+from carts.perception import registry
+from carts.presenters import session_payload, session_state
+from carts.services import CartService
 from catalogue.models import Product, Store
+
+MAX_FRAME_BYTES = 3 * 1024 * 1024
+HEARTBEAT_SECONDS = 5
 
 
 def _catalogue_version(store):
@@ -19,17 +29,10 @@ def _catalogue_version(store):
     }
 
 
-def _session_payload(session):
-    return {
-        "session_id": session.session_id,
-        "store": session.store.slug,
-        "device_id": session.device.device_id,
-        "status": session.status,
-        "started_at": session.started_at.isoformat(),
-        "last_frame_at": (
-            session.last_frame_at.isoformat() if session.last_frame_at else None
-        ),
-    }
+def _device_session(request, session_id):
+    return ShoppingSession.objects.filter(
+        session_id=session_id, device=request.user
+    ).first()
 
 
 @api_view(["POST"])
@@ -41,6 +44,29 @@ def register_device(request):
     return Response(
         {"device_id": device.device_id, "token": raw_token},
         status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def store_list(_request):
+    """Stores a shopper can pick. The cart QR is the production path; this is the demo path."""
+    stores = Store.objects.annotate(
+        active_products=Count("products", filter=Q(products__active=True))
+    ).order_by("name")
+    return Response(
+        {
+            "stores": [
+                {
+                    "slug": store.slug,
+                    "name": store.name,
+                    "location": store.location,
+                    "currency": store.currency,
+                    "active_products": store.active_products,
+                }
+                for store in stores
+            ]
+        }
     )
 
 
@@ -57,7 +83,7 @@ def start_session(request):
         )
     session = ShoppingSession.start(store=store, device=request.user)
     return Response(
-        {**_session_payload(session), "catalogue": _catalogue_version(store)},
+        {**session_payload(session), "catalogue": _catalogue_version(store)},
         status=status.HTTP_201_CREATED,
     )
 
@@ -65,12 +91,75 @@ def start_session(request):
 @api_view(["GET"])
 @permission_classes([IsDevice])
 def session_detail(request, session_id):
-    session = ShoppingSession.objects.filter(
-        session_id=session_id, device=request.user
-    ).first()
+    session = _device_session(request, session_id)
     if session is None:
         return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
-    return Response(_session_payload(session))
+    return Response(session_state(session))
+
+
+@api_view(["POST"])
+@permission_classes([IsDevice])
+def submit_frame(request, session_id):
+    """One JPEG body in; cart, bill and any new events out.
+
+    The browser captures and encodes; Django runs the model. See ADR-0002.
+    """
+    session = _device_session(request, session_id)
+    if session is None:
+        return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
+    if session.status != ShoppingSession.OPEN:
+        return Response(
+            {"detail": "session is closed", "session_status": session.status},
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    try:
+        body = request.body
+    except RequestDataTooBig:
+        return Response(
+            {"detail": "frame too large"}, status=status.HTTP_400_BAD_REQUEST
+        )
+    if not body:
+        return Response(
+            {"detail": "empty frame body"}, status=status.HTTP_400_BAD_REQUEST
+        )
+    if len(body) > MAX_FRAME_BYTES:
+        return Response(
+            {"detail": f"frame exceeds {MAX_FRAME_BYTES} bytes"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    frame = cv2.imdecode(np.frombuffer(body, np.uint8), cv2.IMREAD_COLOR)
+    if frame is None:
+        return Response(
+            {"detail": "body is not a decodable image"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    runner = registry.get(session)
+    result = runner.process(frame)
+
+    cart = CartService(session)
+    new_events = []
+    for event in result.events:
+        applied = cart.submit(event)
+        new_events.append(
+            {
+                "event_id": event.event_id,
+                "event_type": event.event_type,
+                "state": event.state,
+                "sku_code": event.sku_id,
+                "applied": applied,
+            }
+        )
+
+    last_touch = session.last_frame_at
+    if (
+        last_touch is None
+        or (timezone.now() - last_touch).total_seconds() >= HEARTBEAT_SECONDS
+    ):
+        session.touch_frame()
+
+    return Response({**session_state(session), "new_events": new_events})
 
 
 @api_view(["GET"])

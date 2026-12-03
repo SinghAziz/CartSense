@@ -83,6 +83,10 @@ FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# A frame is at most 3 MB (carts.views.MAX_FRAME_BYTES); give the upload parser
+# headroom and let the view reject anything above its own limit.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 4 * 1024 * 1024
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",

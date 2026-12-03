@@ -74,6 +74,9 @@ class Event:
     frame_idx: Optional[int] = None
     resolution: str = "AUTO"  # AUTO | MANUAL
     state_history: list = field(default_factory=list)
+    # Where the object was when the event fired, so a reviewer can see the box.
+    bbox: Optional[tuple] = None
+    detector_label: Optional[str] = None
 
     def set_state(self, s):
         assert s in EVENT_STATES, s

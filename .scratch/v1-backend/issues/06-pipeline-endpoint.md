@@ -1,6 +1,6 @@
 # 06 — Serve the pipeline: per-session runner and frame endpoint
 
-Status: ready
+Status: done
 Blocked by: 05
 
 ## What
