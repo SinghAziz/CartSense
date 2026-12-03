@@ -1,125 +1,215 @@
 # CartSense
 
-CartSense is a local Python prototype for processing product images and video. Its pipeline is:
+CartSense turns a camera into a shopping cart. Frames come from the browser, the
+perception pipeline runs on the server, Django owns the cart and the verified
+bill, and React renders both the shopper and the retailer dashboard.
 
-`image/video → YOLOX ONNX detection → ByteTrack → barcode association → identification → cart events`
+`frame → YOLOX ONNX detection → ByteTrack → barcode association → identification → Cart Event → cart → bill`
 
-The included detector recognizes generic COCO objects, not grocery SKUs. A catalogue barcode can identify a SKU; other evidence may need operator review. Catalogue prices are sample data, and the app does not process payments.
+The detector is a generic COCO-80 model. It recognises classes such as `bottle`,
+`banana` and `cup`, **not** grocery SKUs. A barcode is the only SKU-level
+evidence; anything unresolved goes to a person instead of the bill.
+
+This repository also still contains the local ML inspection console from the
+original prototype. It is a developer tool, not the product; see
+[ML console](#ml-console).
+
+## What runs where
+
+```
+frontend/   Vite + React: shopper at /, dashboard at /admin
+backend/    Django + DRF: data, cart state, API, auth, staff roles
+ml/         Perception library; imports no Django (enforced by a test)
+docs/       PRD, ADRs, demo script
+.scratch/   Spec and delivery tickets
+```
+
+Transport is request/response only. There are no WebSockets, no Redis and no
+Celery: one worker holds the live pipeline state (ADR-0005), and the dashboard
+polls every 3 seconds.
 
 ## Requirements
 
-- macOS 12+ (Apple Silicon or Intel) or Windows 10/11, 64-bit
-- Python 3.10–3.12
-- Internet access for the first dependency installation
-- About 2 GB of free disk space recommended for Python packages and generated videos
+- Python 3.10–3.12, 64-bit
+- Node.js 20 or newer (the frontend is Vite 6 / React 19)
+- A webcam for the live demo
+- Internet access for the first install
 
-The ONNX model, sample image, and sample catalogue are included. Model weights are not downloaded at runtime. Detection runs on CPU by default when an accelerator provider is unavailable; macOS CoreML is used when ONNX Runtime offers it.
-
-## Quick start
-
-### macOS
-
-From Terminal, enter the project folder and run:
-
-```bash
-chmod +x setup-macos.sh
-./setup-macos.sh
-source .venv/bin/activate
-python cli.py image data/samples/bus.jpg
-```
-
-The setup script creates `.venv`, upgrades pip, and installs dependencies. If macOS does not have Python 3.10–3.12, install Python 3.12 from [python.org](https://www.python.org/downloads/) or with Homebrew (`brew install python@3.12`), then rerun the script.
+## First-time setup
 
 ### Windows
-
-Open PowerShell in the project folder and run:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\setup-windows.ps1
-.\.venv\Scripts\Activate.ps1
-python cli.py image data/samples/bus.jpg
+.\frontend\npm.cmd install   # or: cd frontend; npm install
 ```
 
-If Python is not installed, install Python 3.12 from [python.org](https://www.python.org/downloads/windows/) and enable **Add python.exe to PATH**. The setup script also accepts the Python launcher (`py -3.12`) when available.
-
-## Run CartSense
-
-Activate the virtual environment first (see above), then run any of these from the project folder:
+### macOS
 
 ```bash
-python cli.py image data/samples/bus.jpg                 # save outputs/annotated.jpg
-python cli.py demo                                        # synthetic end-to-end walkthrough
-python cli.py video path/to/clip.mp4 --out outputs/out.mp4
-python cli.py live 0                                      # default camera; Q/Esc closes the video window
-python -m streamlit run app.py                            # browser dashboard
+chmod +x setup-macos.sh
+./setup-macos.sh
+cd frontend && npm install && cd ..
 ```
 
-On Windows, use `py` instead of `python` if that is the command registered by your installation. Camera access may need to be enabled for Terminal/PowerShell in the operating system privacy settings. To use a different camera, pass its index, such as `python cli.py live 1`.
+The setup script creates `.venv` and installs the Python dependencies; the
+backend needs the ML runtime, so `requirements-backend.txt` includes
+`requirements.txt`.
 
-For Streamlit, open the local URL printed in the terminal (usually `http://localhost:8501`). Stop a running command with `Ctrl+C`.
-
-## Run the delivery stack
-
-The prototype above still runs on its own. The servable system is three folders: `backend/` (Django — data, cart state, API), `frontend/` (React — shopper cart and retailer dashboard), and `ml/` (perception; it never imports Django).
+## Bring up the demo
 
 ```powershell
-# once
-.\.venv\Scripts\python.exe -m pip install -r requirements-backend.txt -r requirements-dev.txt
+.\scripts\demo.ps1
+```
 
-# backend at http://127.0.0.1:8000
+That one command migrates the database, seeds two stores and four accounts,
+builds the frontend, prints the barcode sheet path, and starts Django on
+<http://127.0.0.1:8000>. Open `/` in one window and `/admin` in another.
+
+Manual equivalent:
+
+```powershell
 .\.venv\Scripts\python.exe backend\manage.py migrate
+.\.venv\Scripts\python.exe backend\manage.py seed_demo
+cd frontend; npm run build; cd ..
 .\.venv\Scripts\python.exe backend\manage.py runserver
 ```
 
+For frontend work, `npm run dev` serves Vite on <http://localhost:5173> and
+proxies `/api`, `/admin` and `/auth` to Django. The Django process must be
+running too.
+
+### Demo accounts
+
+| User | Role | Store |
+| --- | --- | --- |
+| `admin` | platform admin (no store, can switch) | all |
+| `manager-a` | store manager | `demo-store` |
+| `manager-b` | store manager | `demo-store-north` |
+| `staff-a` | staff | `demo-store` |
+
+Password for all seeded accounts: `cartsense`. Pass `--password` to
+`seed_demo` to change it.
+
+### Printable barcodes
+
+`seed_demo` writes `outputs/demo_barcodes.html`. Print it at 100% scale; each
+symbol is a checksum-valid EAN-13 with quiet zones, so the webcam decoder can
+read it. Attach the labels to the objects you will show the camera.
+
+The step-by-step script, including the two live-only criteria, is
+[docs/demo-script.md](docs/demo-script.md).
+
+## Tests
+
 ```powershell
-# frontend dev server at http://127.0.0.1:5173, proxying /api to the backend
-cd frontend
-npm install
-npm run dev
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-To have Django serve the built app instead, run `npm run build` in `frontend/` and open `http://127.0.0.1:8000/`. Django serves the bundle from `frontend/dist` directly — no collectstatic step; a real deployment would put a web server in front of that folder instead.
+This runs the ML unit tests and the Django tests against a throwaway database.
+It includes the eight automated PRD §12 criteria in
+`backend/carts/test_uat.py`: initialisation, addition, removal, duplicate
+suppression, snapshot pricing, uncertain recognition, blocked closure and
+cross-store denial. Network interruption (7) and retailer monitoring (9) are
+scripted live steps, not automated claims.
 
-## Project map
+Useful single commands:
 
-- `app.py`: Streamlit dashboard for uploaded images/videos, cart review, and manual events.
-- `cli.py`: image, video, camera, and synthetic demo commands.
-- `backend/`: Django project — catalogue, sessions, cart state, API.
-- `frontend/`: Vite + React app — shopper cart (`/`) and retailer dashboard (`/admin`).
-- `ml/`: detection, tracking, barcode decoding, identification, event processing, cart, and billing modules.
-- `config/config.yaml`: model, event zone, tracker, and catalogue settings.
-- `models/`: included YOLOX Tiny ONNX model.
-- `data/catalog.json`: editable sample catalogue. `data/local_learned_rules.json` stores local operator rules when created.
-- `outputs/`: generated annotations and demo videos.
+```powershell
+.\.venv\Scripts\python.exe -m pytest backend/carts/test_uat.py -q
+.\.venv\Scripts\python.exe backend\manage.py check
+```
 
-Resource paths in the config are resolved from the project/config location, so the app can also be launched while another directory is the current working directory. Input and output paths you provide on the command line are interpreted relative to the current directory.
+## What is and is not in this phase
 
-## Development checks
+Implemented: store-scoped catalogue with CSV import and price history, device
+tokens, sessions, live frames through the real model, cart events and lines,
+snapshot bills, exceptions with one retained crop and an audit trail, staff
+roles and store scoping, session review, CSV export, checkout with a frozen
+transaction, and a payment seam with a fake provider.
 
-Install the development tools in the active virtual environment:
+Visible placeholders, labelled “Not in this phase” on both screens: demand and
+inventory analytics, offline event replay, OCR, a grocery SKU model, multi-store
+fleet management, real payments/POS, and discounts or coupons.
+
+## How the pieces fit
+
+- **A Cart Event is a claim.** The camera’s original SKU and event type are kept
+  even when a person corrects the event.
+- **The cart is authoritative on the server** (`backend/carts/services.py`). Raw
+  detections never change it, duplicates are suppressed by event id and dedupe
+  key, and a removal never goes negative.
+- **The bill reads snapshots** (`backend/carts/billing.py`): unit price, tax rate
+  and name are copied onto the cart line when it is created, so a later price
+  edit cannot rewrite a bill (ADR-0004).
+- **One worker, in-process runners** (`backend/carts/perception.py`): the
+  detector is stateless and shared; tracker, inventory and event engine are per
+  session and evicted on close (ADR-0005).
+- **Payment is downstream** (ADR-0003): a closed transaction has at most one
+  payment, and no bill or transaction total reads payment state.
+
+### API surface
+
+Device (`X-Device-Token`): `POST /api/devices/register`, `GET /api/stores`,
+`POST /api/sessions`, `GET /api/sessions/{id}`, `POST /api/sessions/{id}/frames`,
+`POST /api/sessions/{id}/manual-events`, `POST /api/sessions/{id}/close`,
+`GET /api/sessions/{id}/events`, `POST /api/sessions/{id}/payment`.
+
+Staff (Django session cookie, CSRF on writes): `POST /api/auth/login`,
+`POST /api/auth/logout`, `GET /api/auth/session`, `GET /api/staff/overview`,
+`GET/POST /api/staff/products`, `PATCH /api/staff/products/{id}`,
+`GET /api/staff/products/{id}/prices`, `POST /api/staff/products/import`,
+`GET /api/staff/exceptions`, `GET /api/staff/exceptions/{id}/crop.jpg`,
+`POST /api/staff/exceptions/{id}/resolve`, `GET /api/staff/sessions`,
+`GET /api/staff/sessions/{id}`, `GET /api/staff/reports/sessions.csv`,
+`GET /api/staff/stores`.
+
+## Operations and honest limits
+
+- Exception crops are the one exception to “frames die in RAM”. They are
+  200×200 JPEGs, kept only while a question may need answering, and deleted 24
+  hours after resolution. Run `manage.py daily_check` from the scheduler; it
+  wraps `prune_crops`.
+- Data lives in SQLite (`backend/db.sqlite3`). That fits one demo worker, not a
+  fleet. `select_for_update` is a no-op there, which the single-worker
+  assumption covers.
+- Device tokens are stored as SHA-256 hashes; frames are not persisted.
+- Django serves the built `frontend/dist` bundle directly. Put a real web server
+  in front of `/assets/` before deploying; this is marked as a shortcut in
+  `backend/cartsense/urls.py`.
+- Set `CARTSENSE_SECRET_KEY`, `CARTSENSE_DEBUG=0` and `CARTSENSE_ALLOWED_HOSTS`
+  outside local development. `CARTSENSE_CSRF_ORIGINS` exists for the Vite dev
+  proxy.
+- `/api/devices/register` has no rate limit. Add one before exposing it.
+- The generic COCO detector will miss packaging it has no class for. The demo
+  products are chosen so `bottle`, `banana`, `apple`, `orange`, `cup` and `book`
+  are present, and the UI says the detector score is raw, not an accuracy rate.
+
+## ML console
+
+These still work from the repository root and are documented here only so the
+layout is clear:
 
 ```bash
-python -m pip install -r requirements-dev.txt
-python -m black --check .
-python -m pyflakes app.py cli.py ml tests
-python -m pytest -q
+python cli.py image data/samples/bus.jpg   # annotate one image
+python cli.py video clip.mp4 --out outputs/out.mp4
+python cli.py live 0                       # local OpenCV window
+python -m streamlit run app.py             # original browser inspector
 ```
 
-Black formatting is configured in `pyproject.toml`. The test suite covers the local event, inventory, billing, barcode, and pipeline logic; it does not measure real-world grocery recognition accuracy.
-
-## Notes
-
-- The configured camera zone is in `config/config.yaml`. Items already inside the zone when first seen do not produce an ADD event; the pipeline needs evidence of movement into it.
-- Unknown or conflicting barcode evidence is sent for review. The in-memory tracking IDs are not durable product identities.
-- Barcode decoding uses zxing-cpp with OpenCV fallback. OCR is optional, disabled by default, and not called from the frame pipeline.
-- `index.html` is a separate legacy browser demo and does not share the Python cart/event ledger.
-- Detector and event thresholds are engineering defaults, not calibrated performance claims. The sample data is not a real grocery evaluation set.
+`app.py`, `cli.py` and `index.html` are the internal inspection console. They
+are not the product, they do not own the authoritative cart, and the dashboard
+is not built from them.
 
 ## Troubleshooting
 
-- **`python` not found on Windows:** try `py -3.12`, or reinstall Python with PATH enabled.
-- **Package install fails:** confirm Python is 64-bit and between 3.10 and 3.12, activate `.venv`, then rerun the platform setup script.
-- **Camera cannot open:** close other camera apps, check OS camera privacy permissions, and try another camera index.
-- **Dashboard command not found:** activate `.venv` and run `python -m streamlit run app.py`.
-- **Video output is missing:** check the terminal error and confirm the output folder is writable; outputs are written under `outputs/` by default.
+- **No camera:** the shopper says the camera is off or unavailable and keeps the
+  cart it has. Check the browser’s camera permission for `127.0.0.1`.
+- **Camera unavailable / model load error:** the first frame loads the ONNX
+  model; the server log names the failure. Confirm `models/yolox_tiny.onnx`
+  exists.
+- **Barcode does not decode:** print the sheet at 100% scale, keep the quiet
+  zones, and hold the label still for two or three frames at 640×480.
+- **Dashboard says 403:** log in again; staff endpoints require a role, and a
+  device token cannot be used as a staff session.

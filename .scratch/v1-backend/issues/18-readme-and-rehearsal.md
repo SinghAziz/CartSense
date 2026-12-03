@@ -1,6 +1,6 @@
 # 18 — README, run instructions, rehearsal
 
-Status: ready
+Status: done
 Blocked by: 17
 
 ## What
@@ -18,3 +18,4 @@ Rewrite the README for the new layout: what runs where, the two dev commands, on
 ## Notes
 
 Rehearse with the network off once. That is UAT 7, and it is where demos usually die.
+
