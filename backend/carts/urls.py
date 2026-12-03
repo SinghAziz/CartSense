@@ -16,6 +16,11 @@ urlpatterns = [
     ),
     path("sessions/<str:session_id>/close", views.close_session, name="session-close"),
     path(
+        "sessions/<str:session_id>/payment",
+        views.initiate_payment,
+        name="session-payment",
+    ),
+    path(
         "sessions/<str:session_id>/events", views.session_events, name="session-events"
     ),
     path("stores", views.store_list, name="store-list"),

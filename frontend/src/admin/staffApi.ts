@@ -41,6 +41,7 @@ export type StaffSessionRow = {
   closed_at: string | null;
   total_paise: number;
   exception_count: number;
+  payment_status: string;
 };
 
 export type StaffSessionDetail = {
@@ -58,6 +59,7 @@ export type StaffSessionDetail = {
     status: string;
     currency: string;
   };
+  payment_status: string;
   events: {
     event_id: string;
     event_type: string;

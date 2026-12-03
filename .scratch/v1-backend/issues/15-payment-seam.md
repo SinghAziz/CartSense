@@ -1,6 +1,6 @@
 # 15 — Payment seam and fake provider
 
-Status: ready
+Status: done
 Blocked by: 12
 
 ## What
@@ -18,3 +18,4 @@ Blocked by: 12
 ## Notes
 
 ADR-0003. Real provider integration is one adapter later; do not build provider-specific UI.
+

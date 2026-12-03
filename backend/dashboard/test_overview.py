@@ -99,6 +99,7 @@ class OverviewTests(TestCase):
                 "total_paise",
                 "bill_status",
                 "exception_count",
+                "payment_status",
             },
         )
         closed = next(row for row in rows if row["status"] == "CLOSED")

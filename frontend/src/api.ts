@@ -59,6 +59,15 @@ export type ExceptionItem = {
   has_crop: boolean;
 };
 
+export type PaymentResult = {
+  provider: string;
+  amount_paise: number;
+  status: string;
+  provider_ref: string;
+  created_at: string;
+  placeholder: boolean;
+};
+
 export type SessionState = {
   session: {
     session_id: string;

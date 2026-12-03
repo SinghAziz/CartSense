@@ -259,6 +259,33 @@ class Transaction(models.Model):
         return f"{self.session.session_id} {self.total_paise}"
 
 
+class Payment(models.Model):
+    """One provider attempt for one closed transaction.
+
+    One-to-one with Transaction so two concurrent requests cannot charge twice.
+    Payment status never feeds back into bill or transaction totals (ADR-0003).
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        SUCCEEDED = "SUCCEEDED", "Succeeded"
+        FAILED = "FAILED", "Failed"
+
+    transaction = models.OneToOneField(
+        Transaction, on_delete=models.CASCADE, related_name="payment"
+    )
+    provider = models.CharField(max_length=40)
+    amount_paise = models.BigIntegerField()
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING
+    )
+    provider_ref = models.CharField(max_length=80, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.provider} {self.status} {self.amount_paise}"
+
+
 class AuditLog(models.Model):
     """Append-only record of every decision that touched the cart."""
 

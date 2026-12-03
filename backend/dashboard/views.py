@@ -13,7 +13,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from carts.billing import compute_bill, open_exceptions
-from carts.models import CartEvent, ShoppingSession, Transaction
+from carts.models import CartEvent, Payment, ShoppingSession, Transaction
 from carts.models import Exception as ReviewException
 from dashboard.permissions import (
     IsStaff,
@@ -58,6 +58,14 @@ def staff_session(request):
 def _store_filter(request):
     """The optional ?store= the platform admin uses to switch stores."""
     return request.query_params.get("store", "").strip()
+
+
+def _payment_status(session):
+    record = Transaction.objects.filter(session=session).first()
+    if record is None:
+        return "NONE"
+    payment = Payment.objects.filter(transaction=record).first()
+    return payment.status if payment else "UNPAID"
 
 
 def _scoped_stores(request):
@@ -106,6 +114,7 @@ def session_list(request):
                     ),
                     "total_paise": compute_bill(session)["total_paise"],
                     "exception_count": open_exceptions(session).count(),
+                    "payment_status": _payment_status(session),
                 }
                 for session in sessions
             ]
@@ -180,6 +189,7 @@ def session_review(request, session_id):
                 ),
             },
             "bill": compute_bill(session),
+            "payment_status": _payment_status(session),
             "events": events,
             "audit": audit,
         }
@@ -201,6 +211,7 @@ def sessions_csv(request):
             "total_paise",
             "bill_status",
             "exception_count",
+            "payment_status",
         ]
     )
     sessions = ShoppingSession.objects.filter(
@@ -218,6 +229,7 @@ def sessions_csv(request):
                 bill["total_paise"],
                 bill["status"],
                 open_exceptions(session).count(),
+                _payment_status(session),
             ]
         )
     response = HttpResponse(buffer.getvalue(), content_type="text/csv")

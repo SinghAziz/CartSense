@@ -5,6 +5,7 @@ import {
   ensureDevice,
   money,
   type CatalogueProduct,
+  type PaymentResult,
   type SessionState,
   type Store,
 } from "../api";
@@ -27,6 +28,7 @@ export default function Shopper() {
   const [manualSku, setManualSku] = useState("");
   const [lastEvent, setLastEvent] = useState("");
   const [closed, setClosed] = useState(false);
+  const [payment, setPayment] = useState<PaymentResult | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -171,6 +173,7 @@ export default function Shopper() {
     setNotice("");
     setLastEvent("");
     setClosed(false);
+    setPayment(null);
     try {
       await ensureDevice();
       const session = await api<{ session_id: string }>("/api/sessions", {
@@ -228,6 +231,7 @@ export default function Shopper() {
     setClosed(false);
     setConnection("idle");
     setLastEvent("");
+    setPayment(null);
   };
 
   const submitManual = async (eventType: "ADD" | "REMOVE") => {
@@ -268,6 +272,24 @@ export default function Shopper() {
       setClosed(true);
       stopCamera();
       stopPolling();
+    } catch (reason) {
+      setNotice(reason instanceof ApiError ? reason.detail : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pay = async () => {
+    const sessionId = sessionIdRef.current;
+    if (!sessionId) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const body = await api<{ payment: PaymentResult }>(
+        `/api/sessions/${sessionId}/payment`,
+        { method: "POST" },
+      );
+      setPayment(body.payment);
     } catch (reason) {
       setNotice(reason instanceof ApiError ? reason.detail : String(reason));
     } finally {
@@ -524,6 +546,24 @@ export default function Shopper() {
               phase. A payment adapter will sit behind this screen; the bill and
               its totals do not depend on it.
             </p>
+            {closed ? (
+              <div className="row">
+                <button className="primary" disabled={busy} onClick={() => void pay()}>
+                  Pay with placeholder gateway
+                </button>
+                {payment && (
+                  <span className="muted small">
+                    {payment.provider} ({payment.status}) ·{" "}
+                    {payment.provider_ref} · no real money moved.
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p className="muted small">
+                Payment becomes available after the cart is verified and
+                closed.
+              </p>
+            )}
           </section>
         </div>
       )}

@@ -65,7 +65,8 @@ export default function Sessions({ storeFilter }: { storeFilter: string }) {
         </p>
         <p>
           Bill: <strong>{money(detail.bill.total_paise)}</strong>{" "}
-          {detail.bill.currency} ({detail.bill.status})
+          {detail.bill.currency} ({detail.bill.status}) · payment{" "}
+          {detail.payment_status.toLowerCase()} (placeholder gateway)
         </p>
 
         <h3>Events</h3>
@@ -149,6 +150,7 @@ export default function Sessions({ storeFilter }: { storeFilter: string }) {
               <th>Started</th>
               <th className="num">Total</th>
               <th className="num">Exceptions</th>
+              <th>Payment</th>
               <th />
             </tr>
           </thead>
@@ -161,6 +163,7 @@ export default function Sessions({ storeFilter }: { storeFilter: string }) {
                 <td>{new Date(row.started_at).toLocaleString()}</td>
                 <td className="num">{money(row.total_paise)}</td>
                 <td className="num">{row.exception_count}</td>
+                <td>{row.payment_status}</td>
                 <td>
                   <button className="ghost" onClick={() => void open(row.session_id)}>
                     Open

@@ -3,7 +3,7 @@
 import cv2
 import numpy as np
 from django.core.exceptions import RequestDataTooBig
-from django.db import transaction as db_transaction
+from django.db import IntegrityError, transaction as db_transaction
 from django.db.models import Count, Max, Q
 from django.utils import timezone
 from rest_framework import status
@@ -14,7 +14,8 @@ from rest_framework.response import Response
 from carts.billing import compute_bill
 from carts.auth import IsDevice
 from carts.crops import crop_jpeg
-from carts.models import AuditLog, Device, ShoppingSession, Transaction
+from carts.models import AuditLog, Device, Payment, ShoppingSession, Transaction
+from carts.payments import get_provider, payment_payload
 from carts.perception import registry
 from carts.presenters import (
     exception_payload,
@@ -257,6 +258,42 @@ def close_session(request, session_id):
             },
         }
     )
+
+
+@api_view(["POST"])
+@permission_classes([IsDevice])
+def initiate_payment(request, session_id):
+    """Start a payment for a closed transaction. The fake provider is a placeholder."""
+    session = _device_session(request, session_id)
+    if session is None:
+        return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
+    if session.status != ShoppingSession.CLOSED:
+        return Response(
+            {"detail": "close the session before paying"},
+            status=status.HTTP_409_CONFLICT,
+        )
+    record = Transaction.objects.filter(session=session).first()
+    if record is None:
+        return Response(
+            {"detail": "session has no closed transaction"},
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    existing = Payment.objects.filter(transaction=record).first()
+    if existing is not None:
+        return Response(
+            {"payment": payment_payload(existing), "already_initiated": True}
+        )
+    try:
+        with db_transaction.atomic():
+            payment = get_provider().initiate(record)
+    except IntegrityError:
+        # Two concurrent requests: the unique transaction FK picked one winner.
+        payment = Payment.objects.get(transaction=record)
+        return Response(
+            {"payment": payment_payload(payment), "already_initiated": True}
+        )
+    return Response({"payment": payment_payload(payment)}, status=201)
 
 
 @api_view(["GET"])
