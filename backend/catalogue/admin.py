@@ -1,4 +1,7 @@
-"""Django admin for the catalogue. A stopgap UI until ticket 13."""
+"""Django admin for the catalogue.
+
+The store dashboard is the manager's surface; this stays as a superuser fallback.
+"""
 
 from django.contrib import admin
 

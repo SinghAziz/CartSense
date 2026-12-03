@@ -113,7 +113,7 @@ export default function Catalogue({ stores, products, onChanged }: Props) {
       return;
     }
     const price = Number(form.price);
-    if (!Number.isFinite(price) || price < 0) {
+    if (!form.price.trim() || !Number.isFinite(price) || price < 0) {
       setErrors({ price: "a price in rupees is required" });
       return;
     }

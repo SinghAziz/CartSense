@@ -150,7 +150,7 @@ export default function Sessions({ storeFilter }: { storeFilter: string }) {
               <th>Started</th>
               <th className="num">Total</th>
               <th className="num">Exceptions</th>
-              <th>Payment</th>
+              <th>Payment (fake)</th>
               <th />
             </tr>
           </thead>

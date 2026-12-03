@@ -36,7 +36,7 @@ def staff_login(request):
             {"detail": "invalid credentials"}, status=status.HTTP_400_BAD_REQUEST
         )
     login(request, user)
-    return Response(user_payload(user))
+    return Response({"authenticated": True, **user_payload(user)})
 
 
 @api_view(["POST"])

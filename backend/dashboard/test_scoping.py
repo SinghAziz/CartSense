@@ -213,6 +213,7 @@ class ScopingTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(login.status_code, 200)
+        self.assertTrue(login.json()["authenticated"])
         self.assertEqual(login.json()["roles"][0]["role"], "store_manager")
         self.assertEqual(self.client.get("/api/staff/sessions").status_code, 200)
 
