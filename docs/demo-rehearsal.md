@@ -43,6 +43,12 @@ script is well under the two-minute target for the checkout half.
   the body; fixed in `scripts/rehearse.py` before the recorded runs.
 - `seed_demo` is idempotent and the rehearsal can be run repeatedly without
   duplicating products or staff roles.
+- In the browser pass, signing into the dashboard in the second window made the
+  shopper's next `POST /api/sessions` return 403: the shared browser profile sent
+  the staff session cookie, so Django authenticated the request as a staff user
+  and `IsDevice` refused it. Device calls now use `credentials: "omit"`, so the
+  phone surface sends only its token even while a staff session is open in the
+  same browser. This is the two-window demo rig, so it had to work.
 
 ## Network-off pass
 

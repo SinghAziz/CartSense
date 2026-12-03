@@ -128,6 +128,7 @@ export function ensureDevice(): Promise<string> {
   }
   registration = fetch("/api/devices/register", {
     method: "POST",
+    credentials: "omit",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ app_version: "0.1.0" }),
   }).then(async (response) => {
@@ -152,7 +153,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (typeof init.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const response = await fetch(path, { ...init, headers });
+  const response = await fetch(path, { ...init, headers, credentials: "omit" });
   const body = (await response.json().catch(() => null)) as
     | { detail?: string }
     | null;
