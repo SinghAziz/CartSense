@@ -1,6 +1,6 @@
 # 02 — Scaffold Django backend and React frontend
 
-Status: ready
+Status: done
 Blocked by: 01
 
 ## What

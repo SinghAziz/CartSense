@@ -57,6 +57,14 @@ MANIFEST
 *.manifest
 *.spec
 
+# Django backend
+backend/db.sqlite3
+backend/staticfiles/
+
+# Frontend
+frontend/node_modules/
+npm-debug.log*
+
 # Generated application outputs and local recordings
 outputs/*
 !outputs/.gitkeep

@@ -59,10 +59,34 @@ On Windows, use `py` instead of `python` if that is the command registered by yo
 
 For Streamlit, open the local URL printed in the terminal (usually `http://localhost:8501`). Stop a running command with `Ctrl+C`.
 
+## Run the delivery stack
+
+The prototype above still runs on its own. The servable system is three folders: `backend/` (Django — data, cart state, API), `frontend/` (React — shopper cart and retailer dashboard), and `ml/` (perception; it never imports Django).
+
+```powershell
+# once
+.\.venv\Scripts\python.exe -m pip install -r requirements-backend.txt -r requirements-dev.txt
+
+# backend at http://127.0.0.1:8000
+.\.venv\Scripts\python.exe backend\manage.py migrate
+.\.venv\Scripts\python.exe backend\manage.py runserver
+```
+
+```powershell
+# frontend dev server at http://127.0.0.1:5173, proxying /api to the backend
+cd frontend
+npm install
+npm run dev
+```
+
+To have Django serve the built app instead, run `npm run build` in `frontend/` and open `http://127.0.0.1:8000/`. Django serves the bundle from `frontend/dist` directly — no collectstatic step; a real deployment would put a web server in front of that folder instead.
+
 ## Project map
 
 - `app.py`: Streamlit dashboard for uploaded images/videos, cart review, and manual events.
 - `cli.py`: image, video, camera, and synthetic demo commands.
+- `backend/`: Django project — catalogue, sessions, cart state, API.
+- `frontend/`: Vite + React app — shopper cart (`/`) and retailer dashboard (`/admin`).
 - `ml/`: detection, tracking, barcode decoding, identification, event processing, cart, and billing modules.
 - `config/config.yaml`: model, event zone, tracker, and catalogue settings.
 - `models/`: included YOLOX Tiny ONNX model.

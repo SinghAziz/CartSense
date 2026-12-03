@@ -3,3 +3,7 @@ line-length = 88
 target-version = ["py310"]
 include = "\\.pyi?$"
 
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "cartsense.settings"
+pythonpath = [".", "backend"]
+testpaths = ["tests", "backend"]

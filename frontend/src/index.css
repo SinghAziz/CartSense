@@ -1,0 +1,48 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+  background: #f6f6f4;
+  color: #1b1b1a;
+}
+
+.page {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+}
+
+.card {
+  border: 1px solid #d8d8d2;
+  border-radius: 0.5rem;
+  padding: 1rem 1.25rem;
+  background: #fff;
+}
+
+.muted {
+  color: #6b6b66;
+}
+
+.bad {
+  color: #a02020;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+dt {
+  color: #6b6b66;
+}
+
+dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

@@ -4,3 +4,4 @@
 black>=24.10
 pyflakes>=3.2
 pytest>=8.0
+pytest-django>=4.8

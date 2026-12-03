@@ -1,0 +1,6 @@
+# Django backend. The perception library at ml/ is imported, never vendored,
+# so the backend also needs the ML runtime dependencies.
+-r requirements.txt
+
+django>=5.0,<5.3
+djangorestframework>=3.15
