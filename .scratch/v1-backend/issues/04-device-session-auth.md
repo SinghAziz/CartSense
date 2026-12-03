@@ -1,6 +1,6 @@
 # 04 — Device registration, sessions, device token auth
 
-Status: ready
+Status: done
 Blocked by: 03
 
 ## What
