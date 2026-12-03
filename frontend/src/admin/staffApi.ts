@@ -17,6 +17,73 @@ export type StaffStore = {
   can_manage: boolean;
 };
 
+export type StaffOverview = {
+  open_sessions: number;
+  closed_sessions: number;
+  open_exceptions: number;
+  closed_transactions: number;
+  failures_by_label: { label: string; count: number }[];
+  recent_failures: {
+    id: number;
+    store: string;
+    event_type: string;
+    detector_label: string;
+    detector_score: number | null;
+    created_at: string;
+  }[];
+};
+
+export type StaffSessionRow = {
+  session_id: string;
+  store: string;
+  status: "OPEN" | "CLOSED";
+  started_at: string;
+  closed_at: string | null;
+  total_paise: number;
+  exception_count: number;
+};
+
+export type StaffSessionDetail = {
+  session: {
+    session_id: string;
+    store: string;
+    status: string;
+    started_at: string;
+    closed_at: string | null;
+  };
+  bill: {
+    subtotal_paise: number;
+    tax_paise: number;
+    total_paise: number;
+    status: string;
+    currency: string;
+  };
+  events: {
+    event_id: string;
+    event_type: string;
+    state: string;
+    processing_status: string;
+    sku_code: string | null;
+    original_sku_code: string | null;
+    detector_score: number | null;
+    detector_label: string;
+    evidence: string;
+    resolution: string;
+    created_at: string;
+    exception: {
+      id: number;
+      status: string;
+      resolution: string;
+      resolved_at: string | null;
+    } | null;
+  }[];
+  audit: {
+    action: string;
+    detail: Record<string, unknown>;
+    created_at: string;
+  }[];
+};
+
 export type StaffProduct = {
   id: number;
   store: string;

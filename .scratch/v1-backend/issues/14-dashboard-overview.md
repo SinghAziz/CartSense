@@ -1,6 +1,6 @@
 # 14 — Dashboard overview, sessions, failures, export
 
-Status: ready
+Status: done
 Blocked by: 05, 10, 12
 
 ## What
@@ -18,3 +18,4 @@ Overview counts (open sessions, open exceptions, closed transactions, recent fai
 ## Notes
 
 FR-09. This is also the "don't overclaim" surface: show the generic-detector caveat here rather than burying it in a README.
+

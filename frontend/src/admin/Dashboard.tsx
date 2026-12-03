@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Catalogue from "./Catalogue";
 import Exceptions from "./Exceptions";
+import Overview from "./Overview";
+import Sessions from "./Sessions";
 import {
   StaffError,
   staffGet,
@@ -196,15 +198,9 @@ export default function Dashboard() {
         />
       )}
 
-      {(tab === "overview" || tab === "sessions") && (
-        <section className="card placeholder">
-          <h2>{TABS.find((item) => item.id === tab)?.label}</h2>
-          <p className="muted">
-            This view is being completed in the next tickets. Nothing here
-            pretends to have data yet.
-          </p>
-        </section>
-      )}
+      {tab === "overview" && <Overview storeFilter={storeFilter} />}
+
+      {tab === "sessions" && <Sessions storeFilter={storeFilter} />}
     </main>
   );
 }

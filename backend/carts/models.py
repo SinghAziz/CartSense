@@ -133,6 +133,7 @@ class CartEvent(models.Model):
     )
     original_event_type = models.CharField(max_length=8, blank=True)
     detector_score = models.FloatField(null=True, blank=True)
+    detector_label = models.CharField(max_length=80, blank=True)
     verification = models.CharField(max_length=24, blank=True)
     evidence = models.TextField(blank=True)
     dedupe_key = models.CharField(max_length=200, blank=True)

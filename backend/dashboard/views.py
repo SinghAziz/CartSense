@@ -4,6 +4,7 @@ import csv
 import io
 
 from django.contrib.auth import authenticate, login, logout
+from django.db.models import Count
 from django.http import HttpResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import status
@@ -12,7 +13,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from carts.billing import compute_bill, open_exceptions
-from carts.models import CartEvent, ShoppingSession
+from carts.models import CartEvent, ShoppingSession, Transaction
 from carts.models import Exception as ReviewException
 from dashboard.permissions import (
     IsStaff,
@@ -136,6 +137,7 @@ def session_review(request, session_id):
                 event.original_product.sku_code if event.original_product else None
             ),
             "detector_score": event.detector_score,
+            "detector_label": event.detector_label,
             "evidence": event.evidence,
             "resolution": event.resolution,
             "created_at": event.created_at.isoformat(),
@@ -228,6 +230,12 @@ def sessions_csv(request):
 def overview(request):
     sessions = ShoppingSession.objects.filter(store__in=stores_for(request.user))
     exceptions = ReviewException.objects.filter(event__session__in=sessions)
+    failures = (
+        exceptions.filter(status=ReviewException.Status.OPEN)
+        .values("event__detector_label")
+        .annotate(count=Count("id"))
+        .order_by("-count")
+    )
     return Response(
         {
             "open_sessions": sessions.filter(status=ShoppingSession.OPEN).count(),
@@ -235,11 +243,22 @@ def overview(request):
             "open_exceptions": exceptions.filter(
                 status=ReviewException.Status.OPEN
             ).count(),
+            "closed_transactions": Transaction.objects.filter(
+                session__in=sessions
+            ).count(),
+            "failures_by_label": [
+                {
+                    "label": row["event__detector_label"] or "unknown",
+                    "count": row["count"],
+                }
+                for row in failures
+            ],
             "recent_failures": [
                 {
                     "id": review.id,
                     "store": review.event.session.store.slug,
                     "event_type": review.event.event_type,
+                    "detector_label": review.event.detector_label,
                     "detector_score": review.event.detector_score,
                     "created_at": review.created_at.isoformat(),
                 }

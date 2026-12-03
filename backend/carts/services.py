@@ -79,6 +79,7 @@ class CartService:
                 original_product=product,
                 original_event_type=event.event_type,
                 detector_score=getattr(event, "detector_confidence", None),
+                detector_label=getattr(event, "detector_label", "") or "",
                 verification=getattr(event, "verification", "") or "",
                 evidence=getattr(event, "evidence", "") or "",
                 dedupe_key=getattr(event, "dedupe_key", "") or "",
