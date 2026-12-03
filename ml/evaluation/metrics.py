@@ -47,7 +47,7 @@ def cart_accuracy(pred_items, gt_items):
 
 def detection_metrics(pred, gt, iou_threshold=0.5):
     """Class-aware one-to-one precision/recall; mAP requires a labelled dataset evaluator."""
-    from src.tracking.geometry import iou
+    from ml.tracking.geometry import iou
 
     used = set()
     tp = 0

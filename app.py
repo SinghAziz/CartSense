@@ -1,8 +1,8 @@
 """CartSense Streamlit dashboard. Launch with ``python -m streamlit run app.py``."""
 
 import os, tempfile, cv2, numpy as np, pandas as pd, streamlit as st
-from src.setup import build, load_config
-from src.pricing.billing import compute_bill
+from ml.setup import build, load_config
+from ml.pricing.billing import compute_bill
 
 st.set_page_config(page_title="CartSense prototype", layout="wide")
 st.title("CartSense ML prototype")

@@ -2,15 +2,15 @@
 
 import sys, threading, time, cv2, numpy as np
 from pathlib import Path
-from src.barcode.decoder import make_decoder
-from src.tracking.tracker import ByteTrackTracker
-from src.identification.identifier import Identifier
-from src.events.engine import EventEngine, TrackObs
-from src.input.sources import open_video, iter_frames
-from src.pricing.billing import compute_bill
-from src.cart.inventory import CartInventory
-from src.identification.learned_rules import LearnedRules
-from src.tracking.geometry import iou
+from ml.barcode.decoder import make_decoder
+from ml.tracking.tracker import ByteTrackTracker
+from ml.identification.identifier import Identifier
+from ml.events.engine import EventEngine, TrackObs
+from ml.input.sources import open_video, iter_frames
+from ml.pricing.billing import compute_bill
+from ml.cart.inventory import CartInventory
+from ml.identification.learned_rules import LearnedRules
+from ml.tracking.geometry import iou
 
 
 def _milliseconds_since(start_time):
@@ -387,7 +387,7 @@ class Pipeline:
             return ""
 
         if display:
-            from src.live_ui import LiveConsole
+            from ml.live_ui import LiveConsole
 
             live_ui = LiveConsole(self.catalog, do_live_action)
         if display and terminal_controls:

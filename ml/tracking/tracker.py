@@ -1,7 +1,7 @@
 """ByteTrack from the `supervision` library (reused, not reimplemented)."""
 
 import numpy as np, supervision as sv
-from src.common import Detection
+from ml.common import Detection
 
 
 class ByteTrackTracker:

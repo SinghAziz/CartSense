@@ -1,6 +1,6 @@
 """Explainable evidence policy. Component scores remain separate and are not averaged."""
 
-from src.identification.ocr import catalogue_text_candidates
+from ml.identification.ocr import catalogue_text_candidates
 
 
 class EvidenceFusion:

@@ -63,7 +63,7 @@ For Streamlit, open the local URL printed in the terminal (usually `http://local
 
 - `app.py`: Streamlit dashboard for uploaded images/videos, cart review, and manual events.
 - `cli.py`: image, video, camera, and synthetic demo commands.
-- `src/`: detection, tracking, barcode decoding, identification, event processing, cart, and billing modules.
+- `ml/`: detection, tracking, barcode decoding, identification, event processing, cart, and billing modules.
 - `config/config.yaml`: model, event zone, tracker, and catalogue settings.
 - `models/`: included YOLOX Tiny ONNX model.
 - `data/catalog.json`: editable sample catalogue. `data/local_learned_rules.json` stores local operator rules when created.
@@ -78,7 +78,7 @@ Install the development tools in the active virtual environment:
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m black --check .
-python -m pyflakes app.py cli.py src tests
+python -m pyflakes app.py cli.py ml tests
 python -m pytest -q
 ```
 

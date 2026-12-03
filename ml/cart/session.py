@@ -1,7 +1,7 @@
 """Authoritative digital cart. Only EVENTS change it; raw detections never do. Idempotent + audited."""
 
 import uuid, datetime as dt
-from src.common import Event
+from ml.common import Event
 
 
 def _now():

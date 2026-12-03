@@ -1,6 +1,6 @@
 # 01 — Rename `src/` to `ml/` and enforce the boundary
 
-Status: ready
+Status: done
 Blocked by: —
 
 ## What

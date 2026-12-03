@@ -2,7 +2,7 @@
 
 import numpy as np, cv2
 from pathlib import Path
-from src.common import Detection
+from ml.common import Detection
 
 _L = [
     "0001101",

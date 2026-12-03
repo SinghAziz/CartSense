@@ -1,11 +1,11 @@
 """Synthetic state and evidence tests; these are not model accuracy benchmarks."""
 
 from types import SimpleNamespace
-from src.cart.inventory import CartInventory, Lifecycle
-from src.identification.fusion import EvidenceFusion
-from src.identification.ocr import OCRResult, normalize_text
-from src.evaluation.metrics import detection_metrics, identification_metrics
-from src.common import Detection
+from ml.cart.inventory import CartInventory, Lifecycle
+from ml.identification.fusion import EvidenceFusion
+from ml.identification.ocr import OCRResult, normalize_text
+from ml.evaluation.metrics import detection_metrics, identification_metrics
+from ml.common import Detection
 
 
 def obs(track=1, label="bottle", box=(0, 0, 10, 10), conf=0.9):
@@ -69,7 +69,7 @@ def test_ocr_is_normalized_and_unreadable_is_safe():
 
 
 def test_missing_yolo_weights_has_clear_unavailable_state(tmp_path):
-    from src.detection.yolox_onnx import YoloDetectorAdapter
+    from ml.detection.yolox_onnx import YoloDetectorAdapter
     import pytest
 
     with pytest.raises(FileNotFoundError, match="YOLO model unavailable"):
@@ -99,8 +99,8 @@ def test_observation_schema_includes_time_model_and_id():
 
 
 def test_explicit_barcode_and_class_rules_persist_locally(tmp_path, cat):
-    from src.identification.learned_rules import LearnedRules
-    from src.identification.identifier import Identifier
+    from ml.identification.learned_rules import LearnedRules
+    from ml.identification.identifier import Identifier
 
     path = tmp_path / "rules.json"
     rules = LearnedRules(path)
@@ -121,8 +121,8 @@ def test_explicit_barcode_and_class_rules_persist_locally(tmp_path, cat):
 
 
 def test_ignored_classes_cannot_use_learned_sku_rule(tmp_path, cat):
-    from src.identification.learned_rules import LearnedRules
-    from src.identification.identifier import Identifier
+    from ml.identification.learned_rules import LearnedRules
+    from ml.identification.identifier import Identifier
 
     rules = LearnedRules(tmp_path / "rules.json")
     rules.teach_class("person", "SKU-1001", cat)

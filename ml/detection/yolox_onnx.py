@@ -1,7 +1,7 @@
 """Pretrained YOLOX (Apache-2.0, COCO-80) via ONNX Runtime. Detects generic COCO classes, NOT grocery SKUs."""
 
 import numpy as np, cv2, onnxruntime as ort
-from src.common import Detection
+from ml.common import Detection
 
 COCO = (
     "person bicycle car motorcycle airplane bus train truck boat traffic_light fire_hydrant stop_sign parking_meter bench "

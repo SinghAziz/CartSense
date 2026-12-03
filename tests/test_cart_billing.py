@@ -2,8 +2,8 @@
 
 import pytest
 from tests.conftest import mk
-from src.pricing.billing import compute_bill
-from src.identification.identifier import Identifier
+from ml.pricing.billing import compute_bill
+from ml.identification.identifier import Identifier
 
 
 def test_01_supported_product_in_catalogue(cat):

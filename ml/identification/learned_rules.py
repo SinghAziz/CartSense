@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from src.pricing.catalog import norm_barcode
+from ml.pricing.catalog import norm_barcode
 
 
 class LearnedRules:

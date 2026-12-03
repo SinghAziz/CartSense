@@ -1,12 +1,12 @@
 """SYNTHETIC tests of tracking/event logic. They validate code paths, NOT real-world recognition accuracy."""
 
 import os, pytest
-from src.events.engine import EventEngine, TrackObs
-from src.identification.identifier import Identifier
-from src.input.synthetic import ean13_image, make_transfer_video, StubDetector
-from src.barcode.decoder import ZXingBarcodeDecoder, OpenCVBarcodeDecoder
-from src.setup import build, load_config
-from src.evaluation.metrics import event_metrics, cart_accuracy
+from ml.events.engine import EventEngine, TrackObs
+from ml.identification.identifier import Identifier
+from ml.input.synthetic import ean13_image, make_transfer_video, StubDetector
+from ml.barcode.decoder import ZXingBarcodeDecoder, OpenCVBarcodeDecoder
+from ml.setup import build, load_config
+from ml.evaluation.metrics import event_metrics, cart_accuracy
 
 CFG = dict(
     zone=[0.5, 0, 1, 1],

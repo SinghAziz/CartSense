@@ -1,8 +1,8 @@
 """Combine barcode + detector class + catalogue into an Identification. No fused/calibrated confidence."""
 
-from src.common import Identification
-from src.pricing.catalog import norm_barcode
-from src.identification.fusion import EvidenceFusion
+from ml.common import Identification
+from ml.pricing.catalog import norm_barcode
+from ml.identification.fusion import EvidenceFusion
 
 
 class Identifier:

@@ -1,8 +1,8 @@
-"""python -m src.evaluation.report  -> reports/report.md  (measures latency on the sample image; runs pytest; separates measured/synthetic/untested)"""
+"""python -m ml.evaluation.report  -> reports/report.md  (measures latency on the sample image; runs pytest; separates measured/synthetic/untested)"""
 
 import platform, subprocess, sys, time, cv2, importlib.metadata as md
-from src.setup import build, load_config
-from src.evaluation.metrics import latency_stats
+from ml.setup import build, load_config
+from ml.evaluation.metrics import latency_stats
 
 
 def v(p):

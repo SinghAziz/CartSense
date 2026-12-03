@@ -9,7 +9,7 @@ import uuid
 from collections import Counter
 from dataclasses import dataclass, field
 
-from src.common import Event
+from ml.common import Event
 
 
 @dataclass

@@ -2,7 +2,7 @@
 Google ML Kit is mobile-only (Android/iOS) and cannot be imported in Python - it is the intended on-device backend."""
 
 import cv2
-from src.common import BarcodeRead
+from ml.common import BarcodeRead
 
 
 class BarcodeDecoder:

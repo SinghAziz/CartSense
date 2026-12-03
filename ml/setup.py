@@ -2,11 +2,11 @@
 
 from pathlib import Path
 import yaml
-from src.detection.yolox_onnx import make_detector
-from src.pricing.catalog import Catalog
-from src.cart.session import CartSession
-from src.pipeline import Pipeline
-from src.identification.learned_rules import LearnedRules
+from ml.detection.yolox_onnx import make_detector
+from ml.pricing.catalog import Catalog
+from ml.cart.session import CartSession
+from ml.pipeline import Pipeline
+from ml.identification.learned_rules import LearnedRules
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 

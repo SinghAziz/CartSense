@@ -1,7 +1,7 @@
 import pytest, uuid
-from src.pricing.catalog import Catalog
-from src.cart.session import CartSession
-from src.common import Event
+from ml.pricing.catalog import Catalog
+from ml.cart.session import CartSession
+from ml.common import Event
 
 
 @pytest.fixture

@@ -6,11 +6,11 @@ from pathlib import Path
 
 import cv2
 
-from src.setup import build, load_config
-from src.input.sources import read_image
-from src.pricing.catalog import Catalog
-from src.pricing.billing import compute_bill
-from src.evaluation.metrics import latency_stats
+from ml.setup import build, load_config
+from ml.input.sources import read_image
+from ml.pricing.catalog import Catalog
+from ml.pricing.billing import compute_bill
+from ml.evaluation.metrics import latency_stats
 
 
 def print_cart_summary(session, catalog, unit_price_cents=None):
@@ -46,7 +46,7 @@ def main():
 
     os.makedirs("outputs", exist_ok=True)
     if args.mode == "demo":
-        from src.input.synthetic import make_transfer_video, StubDetector
+        from ml.input.synthetic import make_transfer_video, StubDetector
 
         config = load_config(args.config)
         catalog = Catalog(config["catalog"]["path"])
