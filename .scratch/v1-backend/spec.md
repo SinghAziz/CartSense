@@ -37,7 +37,7 @@ ml/        Perception library; imports no Django
 
 `ml/` owns detection, tracking, barcode, identification and event construction; its output is a **Cart Event**. `backend/carts/` decides what a **Cart Event** does to a **Digital Cart** and computes the **Verified Bill**. A pytest test fails if anything under `ml/` imports Django.
 
-The existing `src/` becomes `ml/`. `ml/cart/` and `ml/pricing/` move into `backend/carts/` at ticket 05, when the ORM port gives them a destination and tests, so there is exactly one implementation of cart application and billing.
+The existing `src/` becomes `ml/`. `ml/pricing/catalog.py` and `ml/cart/inventory.py` stay: identification needs the catalogue to resolve barcodes, and the track lifecycle is perception, not cart state. The authoritative cart is `backend/carts/services.py`; `ml/cart/session.py` remains only as the local ML console's scratch cart and must not grow new rules.
 
 ## Data model
 

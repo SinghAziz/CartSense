@@ -10,7 +10,7 @@ import uuid
 from django.db import models
 from django.utils import timezone
 
-from catalogue.models import Store
+from catalogue.models import Product, Store
 
 
 def hash_token(raw):
@@ -89,3 +89,166 @@ class ShoppingSession(models.Model):
         self.status = self.CLOSED
         self.closed_at = timezone.now()
         self.save(update_fields=["status", "closed_at"])
+
+
+class CartEvent(models.Model):
+    """What the camera claimed, kept as written. Resolving an event never rewrites it."""
+
+    class Type(models.TextChoices):
+        ADD = "ADD", "Add"
+        REMOVE = "REMOVE", "Remove"
+        UNKNOWN = "UNKNOWN", "Unknown"
+
+    class State(models.TextChoices):
+        OBSERVED = "OBSERVED", "Observed"
+        TRACKED = "TRACKED", "Tracked"
+        CANDIDATE_ADD = "CANDIDATE_ADD", "Candidate add"
+        CANDIDATE_REMOVE = "CANDIDATE_REMOVE", "Candidate remove"
+        ACCEPTED = "ACCEPTED", "Accepted"
+        NEEDS_REVIEW = "NEEDS_REVIEW", "Needs review"
+        REJECTED = "REJECTED", "Rejected"
+
+    class Processing(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        APPLIED = "APPLIED", "Applied"
+        HELD = "HELD", "Held"
+        DISCARDED = "DISCARDED", "Discarded"
+
+    class Resolution(models.TextChoices):
+        AUTO = "AUTO", "Auto"
+        MANUAL = "MANUAL", "Manual"
+
+    event_id = models.CharField(max_length=40)
+    session = models.ForeignKey(
+        ShoppingSession, on_delete=models.CASCADE, related_name="events"
+    )
+    event_type = models.CharField(max_length=8, choices=Type.choices)
+    state = models.CharField(max_length=20, choices=State.choices)
+    product = models.ForeignKey(
+        Product, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    # The camera's original claim, preserved when a person corrects the event.
+    original_product = models.ForeignKey(
+        Product, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    original_event_type = models.CharField(max_length=8, blank=True)
+    detector_score = models.FloatField(null=True, blank=True)
+    verification = models.CharField(max_length=24, blank=True)
+    evidence = models.TextField(blank=True)
+    dedupe_key = models.CharField(max_length=200, blank=True)
+    frame_idx = models.IntegerField(null=True, blank=True)
+    media_time_s = models.FloatField(null=True, blank=True)
+    observed_at = models.DateTimeField(null=True, blank=True)
+    processing_status = models.CharField(
+        max_length=10, choices=Processing.choices, default=Processing.PENDING
+    )
+    resolution = models.CharField(
+        max_length=8, choices=Resolution.choices, default=Resolution.AUTO
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session", "event_id"], name="unique_event_per_session"
+            )
+        ]
+        indexes = [models.Index(fields=["session", "dedupe_key"])]
+
+    def __str__(self):
+        return f"{self.event_id} {self.event_type} {self.state}"
+
+
+class CartLine(models.Model):
+    """A product and quantity in the cart, carrying the price it was billed at."""
+
+    session = models.ForeignKey(
+        ShoppingSession, on_delete=models.CASCADE, related_name="lines"
+    )
+    product = models.ForeignKey(
+        Product, on_delete=models.PROTECT, related_name="cart_lines"
+    )
+    qty = models.PositiveIntegerField()
+    unit_price_paise = models.BigIntegerField()
+    tax_rate = models.DecimalField(max_digits=5, decimal_places=2)
+    name_snapshot = models.CharField(max_length=200)
+
+    class Meta:
+        ordering = ["product__sku_code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session", "product"], name="one_line_per_product_per_session"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(qty__gt=0), name="cart_line_qty_positive"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.product.sku_code} x{self.qty}"
+
+
+class Exception(models.Model):
+    """An open question about one Cart Event that a person must answer."""
+
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        RESOLVED = "RESOLVED", "Resolved"
+        REJECTED = "REJECTED", "Rejected"
+
+    class Resolution(models.TextChoices):
+        NONE = "NONE", "None"
+        CONFIRM = "CONFIRM", "Confirm"
+        CORRECT = "CORRECT", "Correct"
+        REJECT = "REJECT", "Reject"
+
+    event = models.OneToOneField(
+        CartEvent, on_delete=models.CASCADE, related_name="exception"
+    )
+    reason = models.CharField(max_length=200)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.OPEN
+    )
+    resolution = models.CharField(
+        max_length=8, choices=Resolution.choices, default=Resolution.NONE
+    )
+    resolved_product = models.ForeignKey(
+        Product, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    resolved_event_type = models.CharField(max_length=8, blank=True)
+    resolved_by = models.ForeignKey(
+        "auth.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.event.event_id}: {self.reason}"
+
+
+class AuditLog(models.Model):
+    """Append-only record of every decision that touched the cart."""
+
+    session = models.ForeignKey(
+        ShoppingSession, on_delete=models.CASCADE, related_name="audit"
+    )
+    event = models.ForeignKey(
+        CartEvent, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    action = models.CharField(max_length=40)
+    detail = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return self.action

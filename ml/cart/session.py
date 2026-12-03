@@ -1,4 +1,8 @@
-"""Authoritative digital cart. Only EVENTS change it; raw detections never do. Idempotent + audited."""
+"""In-memory cart for the local ML console (app.py, cli.py).
+
+The authoritative cart is backend/carts/services.py. Do not add cart rules here:
+anything a shopper's bill depends on belongs in the backend service.
+"""
 
 import uuid, datetime as dt
 from ml.common import Event

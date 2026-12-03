@@ -1,11 +1,13 @@
 # 05 — Cart models and the apply service
 
-Status: ready
+Status: done
 Blocked by: 01, 03
 
 ## What
 
-Port `ml/cart/session.py` onto `CartEvent`, `CartLine`, `Exception`, `AuditLog`. `CartEvent` is append-only. The apply service handles accepted ADD/REMOVE, duplicate suppression by `event_id` and `dedupe_key`, removal-exceeding-cart refusal, and audit writes. Move `ml/cart/` and `ml/pricing/` into `backend/carts/` as part of this ticket, so cart application and billing exist in exactly one place.
+Port `ml/cart/session.py` onto `CartEvent`, `CartLine`, `Exception`, `AuditLog`. `CartEvent` is append-only. The apply service handles accepted ADD/REMOVE, duplicate suppression by `event_id` and `dedupe_key`, removal-exceeding-cart refusal, and audit writes.
+
+Do **not** move `ml/cart/` and `ml/pricing/` wholesale: `ml/identification/identifier.py` imports `ml.pricing.catalog.norm_barcode` and `ml/pipeline.py` imports `ml.cart.inventory`, so moving them is an import cycle, not a cleanup. The authoritative cart lives in `backend/carts/services.py`; the in-memory class is the ML console's scratch cart and says so in its docstring.
 
 ## Done when
 
