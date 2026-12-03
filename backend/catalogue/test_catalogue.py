@@ -136,16 +136,24 @@ class ImportEndpointTests(TestCase):
     def setUp(self):
         self.store = Store.objects.create(name="S", slug="s")
 
+    def _manager(self):
+        from django.contrib.auth import get_user_model
+
+        from dashboard.models import StoreRole
+
+        user = get_user_model().objects.create_user("manager", password="x")
+        StoreRole.objects.create(
+            user=user, store=self.store, role=StoreRole.Role.STORE_MANAGER
+        )
+        self.client.login(username="manager", password="x")
+
     def test_requires_authentication(self):
         response = self.client.post("/api/staff/products/import", {"store": "s"})
 
         self.assertIn(response.status_code, (401, 403))
 
     def test_authenticated_import_reports_counts(self):
-        from django.contrib.auth import get_user_model
-
-        get_user_model().objects.create_user("manager", password="x")
-        self.client.login(username="manager", password="x")
+        self._manager()
 
         response = self.client.post(
             "/api/staff/products/import",
@@ -163,10 +171,7 @@ class ImportEndpointTests(TestCase):
         self.assertEqual(response.json()["created"], 1)
 
     def test_unknown_store_is_rejected(self):
-        from django.contrib.auth import get_user_model
-
-        get_user_model().objects.create_user("manager", password="x")
-        self.client.login(username="manager", password="x")
+        self._manager()
 
         response = self.client.post(
             "/api/staff/products/import",

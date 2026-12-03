@@ -81,6 +81,11 @@ class ExceptionTests(TestCase):
         from django.contrib.auth import get_user_model
 
         self.user = get_user_model().objects.create_user("staffer", password="x")
+        from dashboard.models import StoreRole
+
+        StoreRole.objects.create(
+            user=self.user, store=self.store, role=StoreRole.Role.STAFF
+        )
 
     def _unresolved(self, sku="SKU-1001", crop=b"jpeg-bytes"):
         event = incoming(sku)

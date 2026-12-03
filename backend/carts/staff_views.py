@@ -1,53 +1,48 @@
-"""Staff exception queue and resolution.
-
-shortcut: any authenticated non-device user may resolve, and every store is
-visible. Ticket 10 adds roles and store scoping; do not deploy this boundary as is.
-"""
+"""Staff exception queue and resolution, scoped to the caller's stores."""
 
 from django.http import FileResponse
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from carts.crops import crop_file
-from carts.models import Device
 from carts.models import Exception as ReviewException
 from carts.presenters import exception_payload, session_state
 from carts.services import CartError, CartService
+from dashboard.permissions import IsStaff, stores_for
 
 MODIFYING_ACTIONS = ("confirm", "correct", "reject")
 
 
-def _is_staff_caller(request):
-    return not isinstance(request.user, Device)
+def _scoped_exceptions(user, store_slug=""):
+    reviews = ReviewException.objects.filter(
+        event__session__store__in=stores_for(user)
+    ).select_related("event__product", "event__session__store")
+    return (
+        reviews.filter(event__session__store__slug=store_slug)
+        if store_slug
+        else reviews
+    )
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsStaff])
 def exception_list(request):
-    if not _is_staff_caller(request):
-        return Response({"detail": "staff only"}, status=status.HTTP_403_FORBIDDEN)
-    reviews = ReviewException.objects.select_related(
-        "event__product", "event__session__store"
+    reviews = _scoped_exceptions(
+        request.user, request.query_params.get("store", "").strip()
     )
     wanted = request.query_params.get("status", "open")
     if wanted == "open":
         reviews = reviews.filter(status=ReviewException.Status.OPEN)
     elif wanted == "resolved":
         reviews = reviews.exclude(status=ReviewException.Status.OPEN)
-    store = request.query_params.get("store")
-    if store:
-        reviews = reviews.filter(event__session__store__slug=store)
     return Response({"exceptions": [exception_payload(r) for r in reviews]})
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsStaff])
 def exception_crop(request, pk):
-    if not _is_staff_caller(request):
-        return Response({"detail": "staff only"}, status=status.HTTP_403_FORBIDDEN)
-    review = ReviewException.objects.filter(pk=pk).first()
+    review = _scoped_exceptions(request.user).filter(pk=pk).first()
     path = crop_file(review) if review else None
     if path is None or not path.is_file():
         return Response({"detail": "crop not found"}, status=status.HTTP_404_NOT_FOUND)
@@ -55,18 +50,10 @@ def exception_crop(request, pk):
 
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsStaff])
 def resolve_exception(request, pk):
     """Confirm, correct to another SKU, or reject. Evidence is never rewritten."""
-    if not _is_staff_caller(request):
-        return Response({"detail": "staff only"}, status=status.HTTP_403_FORBIDDEN)
-    review = (
-        ReviewException.objects.select_related(
-            "event__session__store", "event__product"
-        )
-        .filter(pk=pk)
-        .first()
-    )
+    review = _scoped_exceptions(request.user).filter(pk=pk).first()
     if review is None:
         return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
     if review.status != ReviewException.Status.OPEN:
@@ -117,8 +104,5 @@ def resolve_exception(request, pk):
 
     review.refresh_from_db()
     return Response(
-        {
-            "exception": exception_payload(review),
-            "session": session_state(session),
-        }
+        {"exception": exception_payload(review), "session": session_state(session)}
     )

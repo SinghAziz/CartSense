@@ -1,6 +1,6 @@
 # 10 — Staff auth, roles, store scoping
 
-Status: ready
+Status: done
 Blocked by: 02, 04
 
 ## What
@@ -18,3 +18,4 @@ Django session login for staff, roles `platform_admin` / `store_manager` / `staf
 ## Notes
 
 UAT criterion 10. This is the one security boundary in the product — do it before the dashboard grows.
+

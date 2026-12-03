@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "api",
     "catalogue",
     "carts",
+    "dashboard",
 ]
 
 MIDDLEWARE = [
