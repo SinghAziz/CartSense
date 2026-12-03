@@ -92,12 +92,3 @@ def identification_metrics(pred_skus, gt_skus):
         ),
         "confusion_matrix": matrix,
     }
-
-
-def barcode_metrics(decoded, matched, total):
-    return {
-        "decode_success_rate": len(decoded) / total if total else 0.0,
-        "catalogue_match_rate": (
-            sum(bool(x) for x in matched) / len(matched) if matched else 0.0
-        ),
-    }

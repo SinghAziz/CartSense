@@ -1,5 +1,6 @@
 """Barcode decoding behind an interface. Default backend: zxing-cpp (ZXing C++ port, Apache-2.0). Fallback: OpenCV cv2.barcode.
-Google ML Kit is mobile-only (Android/iOS) and cannot be imported in Python - it is the intended on-device backend."""
+Google ML Kit is mobile-only (Android/iOS) and cannot be imported in Python - it is the intended on-device backend.
+"""
 
 import cv2
 from ml.common import BarcodeRead

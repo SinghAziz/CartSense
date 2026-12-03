@@ -89,14 +89,6 @@ export type SessionState = {
   };
   bill: Bill;
   exceptions: ExceptionItem[];
-  recent_events: {
-    event_id: string;
-    event_type: string;
-    state: string;
-    processing_status: string;
-    sku_code: string | null;
-    detector_score: number | null;
-  }[];
   new_events?: {
     event_id: string;
     event_type: string;

@@ -9,11 +9,19 @@ import uuid
 
 from django.test import TestCase
 
+from carts.billing import open_exceptions
 from carts.models import AuditLog, CartEvent, CartLine, ShoppingSession
 from carts.models import Exception as ReviewException
 from carts.services import CartError, CartService
 from catalogue.models import Product, Store
 from ml.common import Event
+
+
+def item_counts(cart):
+    return {
+        line.product.sku_code: line.qty
+        for line in CartLine.objects.filter(session=cart.session)
+    }
 
 
 def incoming(
@@ -63,42 +71,42 @@ class CartTestBase(TestCase):
 class AdditionAndRemovalTests(CartTestBase):
     def test_accepted_add_creates_a_line(self):
         self.assertTrue(self.cart.submit(incoming()))
-        self.assertEqual(self.cart.item_counts(), {"SKU-1001": 1})
+        self.assertEqual(item_counts(self.cart), {"SKU-1001": 1})
 
     def test_second_add_increments_the_same_line(self):
         self.cart.submit(incoming())
         self.cart.submit(incoming())
 
         self.assertEqual(CartLine.objects.count(), 1)
-        self.assertEqual(self.cart.item_counts(), {"SKU-1001": 2})
+        self.assertEqual(item_counts(self.cart), {"SKU-1001": 2})
 
     def test_removal_reduces_quantity(self):
         self.cart.submit(incoming())
         self.cart.submit(incoming())
         self.assertTrue(self.cart.submit(incoming(event_type="REMOVE")))
 
-        self.assertEqual(self.cart.item_counts(), {"SKU-1001": 1})
+        self.assertEqual(item_counts(self.cart), {"SKU-1001": 1})
 
     def test_removal_of_the_last_item_deletes_the_line(self):
         self.cart.submit(incoming())
         self.cart.submit(incoming(event_type="REMOVE"))
 
-        self.assertEqual(self.cart.item_counts(), {})
+        self.assertEqual(item_counts(self.cart), {})
 
     def test_removal_beyond_the_cart_is_held_not_negative(self):
         self.assertFalse(self.cart.submit(incoming(event_type="REMOVE")))
 
-        self.assertEqual(self.cart.item_counts(), {})
+        self.assertEqual(item_counts(self.cart), {})
         event = CartEvent.objects.get()
         self.assertEqual(event.state, CartEvent.State.NEEDS_REVIEW)
-        self.assertEqual(self.cart.pending().count(), 1)
+        self.assertEqual(open_exceptions(self.session).count(), 1)
 
     def test_unknown_sku_is_recorded_but_never_priced_into_the_cart(self):
         self.assertFalse(self.cart.submit(incoming(sku="SKU-GHOST")))
 
-        self.assertEqual(self.cart.item_counts(), {})
+        self.assertEqual(item_counts(self.cart), {})
         self.assertIsNone(CartEvent.objects.get().product_id)
-        self.assertEqual(self.cart.pending().count(), 1)
+        self.assertEqual(open_exceptions(self.session).count(), 1)
 
 
 class DuplicateTests(CartTestBase):
@@ -107,13 +115,13 @@ class DuplicateTests(CartTestBase):
         self.assertTrue(self.cart.submit(event))
         self.assertFalse(self.cart.submit(event))
 
-        self.assertEqual(self.cart.item_counts(), {"SKU-1001": 1})
+        self.assertEqual(item_counts(self.cart), {"SKU-1001": 1})
 
     def test_duplicate_dedupe_key_is_ignored(self):
         self.cart.submit(incoming(dedupe_key="k1"))
         self.cart.submit(incoming(dedupe_key="k1"))
 
-        self.assertEqual(self.cart.item_counts(), {"SKU-1001": 1})
+        self.assertEqual(item_counts(self.cart), {"SKU-1001": 1})
         self.assertTrue(AuditLog.objects.filter(action="DUPLICATE_IGNORED").exists())
 
     def test_reapplying_an_applied_event_changes_nothing(self):
@@ -121,12 +129,12 @@ class DuplicateTests(CartTestBase):
         row = CartEvent.objects.get()
 
         self.assertFalse(self.cart._apply(row))
-        self.assertEqual(self.cart.item_counts(), {"SKU-1001": 1})
+        self.assertEqual(item_counts(self.cart), {"SKU-1001": 1})
 
     def test_rejected_event_never_touches_the_cart(self):
         self.cart.submit(incoming(state="REJECTED"))
 
-        self.assertEqual(self.cart.item_counts(), {})
+        self.assertEqual(item_counts(self.cart), {})
         self.assertEqual(
             CartEvent.objects.get().processing_status,
             CartEvent.Processing.DISCARDED,
@@ -156,7 +164,7 @@ class ReviewTests(CartTestBase):
     def test_unresolved_event_opens_exactly_one_exception(self):
         event_id = self._unresolved()
 
-        self.assertEqual(self.cart.item_counts(), {})
+        self.assertEqual(item_counts(self.cart), {})
         self.assertEqual(ReviewException.objects.count(), 1)
         review = ReviewException.objects.get()
         self.assertEqual(review.event.event_id, event_id)
@@ -171,7 +179,7 @@ class ReviewTests(CartTestBase):
             )
         )
 
-        self.assertEqual(self.cart.item_counts(), {"SKU-2001": 1})
+        self.assertEqual(item_counts(self.cart), {"SKU-2001": 1})
         review = ReviewException.objects.get()
         self.assertEqual(review.status, ReviewException.Status.RESOLVED)
         self.assertEqual(review.resolution, ReviewException.Resolution.CORRECT)
@@ -242,7 +250,7 @@ class ReviewTests(CartTestBase):
 
         self.cart.reject(event_id, "false positive")
 
-        self.assertEqual(self.cart.item_counts(), {})
+        self.assertEqual(item_counts(self.cart), {})
         self.assertEqual(
             ReviewException.objects.get().status, ReviewException.Status.REJECTED
         )
@@ -251,7 +259,7 @@ class ReviewTests(CartTestBase):
     def test_manual_event_is_a_confirmed_add(self):
         self.cart.manual_event("ADD", self.water, "operator added it by hand")
 
-        self.assertEqual(self.cart.item_counts(), {"SKU-1001": 1})
+        self.assertEqual(item_counts(self.cart), {"SKU-1001": 1})
         row = CartEvent.objects.get()
         self.assertEqual(row.verification, "MANUAL")
         self.assertEqual(row.processing_status, CartEvent.Processing.APPLIED)

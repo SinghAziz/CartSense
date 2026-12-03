@@ -40,21 +40,6 @@ class CartService:
     def __init__(self, session):
         self.session = session
 
-    # ---------------------------------------------------------------- reads
-
-    def lines(self):
-        return CartLine.objects.filter(session=self.session).select_related("product")
-
-    def pending(self):
-        return CartEvent.objects.filter(
-            session=self.session,
-            state=CartEvent.State.NEEDS_REVIEW,
-            exception__status=ReviewException.Status.OPEN,
-        )
-
-    def item_counts(self):
-        return {line.product.sku_code: line.qty for line in self.lines()}
-
     # --------------------------------------------------------------- writes
 
     def submit(self, event, crop_bytes=None):

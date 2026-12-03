@@ -29,24 +29,8 @@ def _tax_paise(line_total, tax_rate):
 def compute_bill(session):
     rows = CartLine.objects.filter(session=session).select_related("product")
     lines, subtotal, tax_total, warnings = [], 0, 0, []
-    unpriced = False
 
     for row in rows:
-        if row.unit_price_paise is None:
-            unpriced = True
-            warnings.append(f"{row.product.sku_code}: unpriced")
-            lines.append(
-                {
-                    "sku_code": row.product.sku_code,
-                    "name": row.name_snapshot,
-                    "qty": row.qty,
-                    "unit_price_paise": None,
-                    "tax_paise": None,
-                    "line_total_paise": None,
-                    "total_paise": None,
-                }
-            )
-            continue
         line_total = row.unit_price_paise * row.qty
         tax_paise = _tax_paise(line_total, row.tax_rate)
         subtotal += line_total
@@ -75,7 +59,7 @@ def compute_bill(session):
         "tax_paise": tax_total,
         "total_paise": subtotal + tax_total,
         "currency": session.store.currency,
-        "status": ("PROVISIONAL" if (unresolved or unpriced) else "CONFIRMED_UNPAID"),
+        "status": "PROVISIONAL" if unresolved else "CONFIRMED_UNPAID",
         "warnings": warnings,
         "unresolved_events": [review.event.event_id for review in unresolved],
     }

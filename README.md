@@ -198,9 +198,10 @@ python cli.py live 0                       # local OpenCV window
 python -m streamlit run app.py             # original browser inspector
 ```
 
-`app.py`, `cli.py` and `index.html` are the internal inspection console. They
-are not the product, they do not own the authoritative cart, and the dashboard
-is not built from them.
+`app.py` and `cli.py` are the internal inspection console. They are not the
+product, they do not own the authoritative cart, and the dashboard is not built
+from them. The old standalone `index.html` prototype and its evaluation report
+were removed.
 
 ## Troubleshooting
 
