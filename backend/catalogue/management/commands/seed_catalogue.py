@@ -52,6 +52,6 @@ class Command(BaseCommand):
                 ProductBarcode.objects.get_or_create(product=product, barcode=barcode)
             for label in entry.get("detector_classes", []):
                 ProductDetectorClass.objects.get_or_create(product=product, label=label)
-            self.stdout.write(f"  {sku}  ₹{rupees}  {product.name}")
+            self.stdout.write(f"  {sku}  INR {rupees}  {product.name}")
 
         self.stdout.write(self.style.SUCCESS(f"Seeded {store.name}: {store.slug}"))
