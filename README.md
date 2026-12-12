@@ -73,12 +73,12 @@ When a tracked object moves into the configured cart zone and is identified, it 
 
 The demo catalogue currently maps these detected COCO classes to sample SKUs priced at **$10.00 USD each**:
 
-| Detected class | SKU |
-| --- | --- |
-| `cell phone` | `SKU-PHONE` |
-| `mouse` | `SKU-MOUSE` |
-| `cup` | `SKU-CUP` |
-| `pen` | `SKU-PEN` |
+| Detected class | SKU         |
+| -------------- | ----------- |
+| `cell phone`   | `SKU-PHONE` |
+| `mouse`        | `SKU-MOUSE` |
+| `cup`          | `SKU-CUP`   |
+| `pen`          | `SKU-PEN`   |
 
 The included YOLOX Tiny model supports `cell phone`, `mouse`, and `cup`. It does not include a COCO `pen` class, so `pen` requires a compatible detector model or OCR/class adapter before it can be detected. The live class mappings are automatic because a class has exactly one catalogue SKU; barcodes remain a separate verification source.
 
@@ -108,6 +108,12 @@ python -m pytest -q
 ```
 
 Black formatting is configured in `pyproject.toml`. The test suite covers the local event, inventory, billing, barcode, and pipeline logic; it does not measure real-world grocery recognition accuracy.
+
+## Internet deployment (Render)
+
+The root `render.yaml` and `Dockerfile` define an always-on Render web service for the Streamlit dashboard. In Render, create a Blueprint from this repository and set a strong `CARTSENSE_ACCESS_PASSWORD` when prompted. The service uses a paid 1 CPU / 2 GB plan; review Render's current price before deploying. It uses CPU inference on Linux and keeps the model loaded in the running process.
+
+After deployment, Render will show the DNS record needed for `cartsense.haraziz.in`. Add that record with your domain's DNS provider, then verify the domain in Render; Render provisions HTTPS automatically. The hosted dashboard can use browser image/video uploads and webcam snapshots over HTTPS. `python cli.py live 0` is for a camera attached to the machine running the command, not the hosted server.
 
 ## Notes
 

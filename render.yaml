@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: cartsense
+    runtime: docker
+    plan: 1c-2g
+    region: singapore
+    healthCheckPath: /_stcore/health
+    domains:
+      - cartsense.haraziz.in
+    envVars:
+      - key: CARTSENSE_REQUIRE_AUTH
+        value: "true"
+      - key: CARTSENSE_ACCESS_PASSWORD
+        sync: false

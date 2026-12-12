@@ -1,0 +1,9 @@
+# Server runtime dependencies; use the headless OpenCV build for container hosting.
+numpy>=2.0
+opencv-contrib-python-headless>=4.8
+onnxruntime>=1.18
+supervision==0.25.1
+PyYAML>=6.0
+streamlit>=1.40
+pandas>=2.0
+zxing-cpp>=2.2

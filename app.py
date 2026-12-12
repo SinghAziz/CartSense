@@ -3,8 +3,25 @@
 import os, tempfile, cv2, numpy as np, pandas as pd, streamlit as st
 from src.setup import build, load_config
 from src.pricing.billing import compute_bill
+from src.web_auth import password_matches
 
 st.set_page_config(page_title="CartSense prototype", layout="wide")
+if os.environ.get("CARTSENSE_REQUIRE_AUTH", "").lower() in {"1", "true", "yes"}:
+    access_password = os.environ.get("CARTSENSE_ACCESS_PASSWORD")
+    if not access_password:
+        st.error("Set CARTSENSE_ACCESS_PASSWORD before enabling public access.")
+        st.stop()
+    if not st.session_state.get("authenticated"):
+        with st.form("access_gate"):
+            entered_password = st.text_input("Access password", type="password")
+            submitted = st.form_submit_button("Unlock")
+        if submitted:
+            if password_matches(entered_password, access_password):
+                st.session_state["authenticated"] = True
+                st.rerun()
+            st.error("Incorrect password.")
+        st.stop()
+
 st.title("CartSense ML prototype")
 st.warning(
     "Prototype. Generic COCO detector (not SKU recognition). Catalogue prices are MOCK data. No payment is processed."
