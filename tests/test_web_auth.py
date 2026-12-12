@@ -10,7 +10,13 @@ def test_password_matches_only_the_configured_password():
     assert not password_matches("", "")
 
 
-def test_auth_is_enabled_only_when_a_password_is_configured():
+def test_auth_is_opt_in_and_ignores_legacy_render_flags():
     assert not auth_required({"RENDER": "true"})
     assert not auth_required({})
-    assert auth_required({"CARTSENSE_ACCESS_PASSWORD": "sample secret"})
+    assert not auth_required(
+        {
+            "CARTSENSE_REQUIRE_AUTH": "true",
+            "CARTSENSE_ACCESS_PASSWORD": "sample secret",
+        }
+    )
+    assert auth_required({"CARTSENSE_ENABLE_AUTH": "true"})

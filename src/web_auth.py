@@ -9,4 +9,4 @@ def password_matches(candidate: str, expected: str | None) -> bool:
 
 
 def auth_required(environ: Mapping[str, str]) -> bool:
-    return bool(environ.get("CARTSENSE_ACCESS_PASSWORD"))
+    return environ.get("CARTSENSE_ENABLE_AUTH", "").lower() in {"1", "true", "yes"}

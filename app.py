@@ -36,6 +36,9 @@ st.markdown(
 )
 if auth_required(os.environ):
     access_password = os.environ.get("CARTSENSE_ACCESS_PASSWORD")
+    if not access_password:
+        st.error("Set CARTSENSE_ACCESS_PASSWORD to enable the optional access gate.")
+        st.stop()
     if not st.session_state.get("authenticated"):
         with st.form("access_gate"):
             entered_password = st.text_input("Access password", type="password")
