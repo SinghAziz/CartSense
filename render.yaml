@@ -7,8 +7,3 @@ services:
     healthCheckPath: /_stcore/health
     domains:
       - cartsense.haraziz.in
-    envVars:
-      - key: CARTSENSE_REQUIRE_AUTH
-        value: "true"
-      - key: CARTSENSE_ACCESS_PASSWORD
-        sync: false

@@ -8,11 +8,34 @@ from src.web_auth import auth_required, password_matches
 from src.web_session import get_session_runtime, remove_previous_video
 
 st.set_page_config(page_title="CartSense | Smart cart demo", layout="wide")
+st.markdown(
+    """
+    <style>
+    @media (max-width: 768px) {
+        .block-container { padding: 1.25rem 1rem 2rem; }
+        [data-testid="stHorizontalBlock"] {
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+            width: 100% !important;
+            flex: 1 1 100% !important;
+            min-width: 0 !important;
+        }
+        [data-testid="stButton"] > button {
+            width: 100%;
+            min-height: 2.75rem;
+        }
+    }
+    @media (max-width: 480px) {
+        h1 { font-size: 1.75rem; }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 if auth_required(os.environ):
     access_password = os.environ.get("CARTSENSE_ACCESS_PASSWORD")
-    if not access_password:
-        st.error("Set CARTSENSE_ACCESS_PASSWORD before enabling public access.")
-        st.stop()
     if not st.session_state.get("authenticated"):
         with st.form("access_gate"):
             entered_password = st.text_input("Access password", type="password")
@@ -47,18 +70,22 @@ if "last" not in st.session_state:
 if "camera_reset_key" not in st.session_state:
     st.session_state.camera_reset_key = 0
 
-with st.sidebar:
-    st.header("Input")
-    uploaded_file = st.file_uploader(
+with st.container(border=True):
+    st.subheader("Input")
+    upload_column, camera_column = st.columns(2)
+    uploaded_file = upload_column.file_uploader(
         "Image or video", type=["jpg", "jpeg", "png", "mp4", "mov", "avi", "mkv"]
     )
-    camera_snapshot = st.camera_input(
-        "...or webcam snapshot (single image)",
+    camera_snapshot = camera_column.camera_input(
+        "Take a webcam snapshot",
         key=f"camera_snapshot_{st.session_state.camera_reset_key}",
     )
-    st.caption("Camera access is controlled by your browser; uploads work without it.")
-    run_inference = st.button("Run inference", type="primary")
-    if st.button("Reset demo session"):
+    st.caption(
+        "On phones, upload a photo/video or use the camera. Camera access is controlled by your browser."
+    )
+    run_column, reset_column = st.columns(2)
+    run_inference = run_column.button("Run inference", type="primary")
+    if reset_column.button("Reset demo session"):
         remove_previous_video(st.session_state.last)
         cart_session.reset()
         st.session_state.last = None
