@@ -111,9 +111,9 @@ Black formatting is configured in `pyproject.toml`. The test suite covers the lo
 
 ## Internet deployment (Render)
 
-The root `render.yaml` and `Dockerfile` define an always-on Render web service for the Streamlit dashboard. In Render, create a Blueprint from this repository and set a strong `CARTSENSE_ACCESS_PASSWORD` when prompted. The service uses a paid 1 CPU / 2 GB plan; review Render's current price before deploying. It uses CPU inference on Linux and keeps the model loaded in the running process.
+The root `render.yaml` and `Dockerfile` define an always-on Render web service for the Streamlit dashboard. In Render, create a Blueprint from this repository and set a strong `CARTSENSE_ACCESS_PASSWORD` when prompted. Render deployments require that password; if it is missing, the app stays locked. The service uses a paid 1 CPU / 2 GB plan; review Render's current price before deploying. It uses CPU inference on Linux and keeps the model loaded in the running process. The detector is shared to avoid duplicate model loads, while each browser session has its own cart.
 
-After deployment, Render will show the DNS record needed for `cartsense.haraziz.in`. Add that record with your domain's DNS provider, then verify the domain in Render; Render provisions HTTPS automatically. The hosted dashboard can use browser image/video uploads and webcam snapshots over HTTPS. `python cli.py live 0` is for a camera attached to the machine running the command, not the hosted server.
+After deployment, Render will show the DNS record needed for `cartsense.haraziz.in`. Add that record with your domain's DNS provider, then verify the domain in Render; Render provisions HTTPS automatically. The hosted dashboard supports image/video uploads up to 50 MB and webcam snapshots over HTTPS. Annotated video results can be previewed and downloaded. `python cli.py live 0` is for a camera attached to the machine running the command, not the hosted server.
 
 ## Notes
 

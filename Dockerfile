@@ -22,4 +22,4 @@ USER app
 
 EXPOSE 10000
 
-CMD ["streamlit", "run", "app.py", "--server.address=0.0.0.0", "--server.port=10000", "--server.headless=true"]
+CMD ["streamlit", "run", "app.py", "--server.address=0.0.0.0", "--server.port=10000", "--server.headless=true", "--server.maxUploadSize=50"]

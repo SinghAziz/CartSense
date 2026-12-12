@@ -1,12 +1,14 @@
 """CartSense Streamlit dashboard. Launch with ``python -m streamlit run app.py``."""
 
-import os, tempfile, cv2, numpy as np, pandas as pd, streamlit as st
-from src.setup import build, load_config
+import os, tempfile, uuid, cv2, numpy as np, pandas as pd, streamlit as st
+from src.detection.yolox_onnx import make_detector
+from src.setup import load_config
 from src.pricing.billing import compute_bill
-from src.web_auth import password_matches
+from src.web_auth import auth_required, password_matches
+from src.web_session import get_session_runtime, remove_previous_video
 
-st.set_page_config(page_title="CartSense prototype", layout="wide")
-if os.environ.get("CARTSENSE_REQUIRE_AUTH", "").lower() in {"1", "true", "yes"}:
+st.set_page_config(page_title="CartSense | Smart cart demo", layout="wide")
+if auth_required(os.environ):
     access_password = os.environ.get("CARTSENSE_ACCESS_PASSWORD")
     if not access_password:
         st.error("Set CARTSENSE_ACCESS_PASSWORD before enabling public access.")
@@ -22,18 +24,24 @@ if os.environ.get("CARTSENSE_REQUIRE_AUTH", "").lower() in {"1", "true", "yes"}:
             st.error("Incorrect password.")
         st.stop()
 
-st.title("CartSense ML prototype")
+st.title("CartSense")
+st.caption("Smart-cart prototype · object detection, barcode lookup, and cart review")
 st.warning(
-    "Prototype. Generic COCO detector (not SKU recognition). Catalogue prices are MOCK data. No payment is processed."
+    "Demo only: the detector recognizes generic COCO objects, not grocery SKUs. "
+    "Prices are sample data; no payment is processed."
 )
 
 
 @st.cache_resource
-def get_pipeline():
-    return build(load_config())
+def get_shared_runtime():
+    config = load_config()
+    return config, make_detector(config["detector"])
 
 
-pipeline, catalog, cart_session = get_pipeline()
+config, detector = get_shared_runtime()
+pipeline, catalog, cart_session = get_session_runtime(
+    st.session_state, config, detector
+)
 if "last" not in st.session_state:
     st.session_state.last = None
 if "camera_reset_key" not in st.session_state:
@@ -48,8 +56,10 @@ with st.sidebar:
         "...or webcam snapshot (single image)",
         key=f"camera_snapshot_{st.session_state.camera_reset_key}",
     )
+    st.caption("Camera access is controlled by your browser; uploads work without it.")
     run_inference = st.button("Run inference", type="primary")
     if st.button("Reset demo session"):
+        remove_previous_video(st.session_state.last)
         cart_session.reset()
         st.session_state.last = None
         st.session_state.camera_reset_key += 1
@@ -59,6 +69,7 @@ with st.sidebar:
     )
 
 if run_inference and (uploaded_file or camera_snapshot):
+    previous_result = st.session_state.last
     with st.spinner("Processing..."):
         if camera_snapshot and not uploaded_file:
             image = cv2.imdecode(
@@ -76,7 +87,9 @@ if run_inference and (uploaded_file or camera_snapshot):
             )
             temporary_video_file.write(uploaded_file.getvalue())
             temporary_video_file.close()
-            annotated_video_path = os.path.join("outputs", "annotated_ui.mp4")
+            annotated_video_path = os.path.join(
+                "outputs", f"annotated_ui_{uuid.uuid4().hex}.mp4"
+            )
             os.makedirs("outputs", exist_ok=True)
             try:
                 st.session_state.last = (
@@ -87,6 +100,7 @@ if run_inference and (uploaded_file or camera_snapshot):
                 )
             finally:
                 os.unlink(temporary_video_file.name)
+    remove_previous_video(previous_result)
 
 main_content_column, cart_column = st.columns([3, 2])
 with main_content_column:
@@ -128,10 +142,21 @@ with main_content_column:
                 },
             )
         else:
-            st.write(
-                f"{result['frames']} frames processed. Annotated video saved to "
-                f"`{result['out_path']}` (open it locally)."
-            )
+            st.write(f"{result['frames']} frames processed.")
+            if result["frames"] == 0:
+                st.error("No readable frames were found in this video.")
+            elif result["out_path"] and os.path.isfile(result["out_path"]):
+                with open(result["out_path"], "rb") as annotated_video:
+                    video_bytes = annotated_video.read()
+                st.video(video_bytes)
+                st.download_button(
+                    "Download annotated video",
+                    data=video_bytes,
+                    file_name="cartsense-annotated.mp4",
+                    mime="video/mp4",
+                )
+            else:
+                st.error("The annotated video could not be created.")
             with st.expander("Per-instance inventory diagnostics"):
                 st.json(result.get("inventory", {"status": "not available"}))
             total_latency = result["latency_ms"]["total"]
